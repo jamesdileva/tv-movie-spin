@@ -1,0 +1,21 @@
+{
+  "id": 27205,
+  "results": {
+    "US": {
+      "link": "https://www.themoviedb.org/movie/27205-inception/watch",
+      "flatrate": [
+        { "display_priority": 1, "logo_path": "/t2yyOv40HZeVlLjYsCsPHnS5mk.jpg", "provider_id": 8, "provider_name": "Netflix" },
+        { "display_priority": 2, "logo_path": "/yPA8uICCSC9tjsXoLYEDDKu9zpS.jpg", "provider_id": 2, "provider_name": "Apple TV Plus" }
+      ],
+      "rent": [
+        { "display_priority": 3, "logo_path": "/peU85I2SlAzqzFcpgtf3nuJbCf.jpg", "provider_id": 3, "provider_name": "Google Play Movies" }
+      ]
+    },
+    "GB": {
+      "link": "https://www.themoviedb.org/movie/27205-inception/watch",
+      "flatrate": [
+        { "display_priority": 1, "logo_path": "/vPNteJernR36EByPkWTPk8UDaNF.jpg", "provider_id": 11, "provider_name": "MUBI" }
+      ]
+    }
+  }
+}

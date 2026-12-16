@@ -1,6 +1,7 @@
 pub mod commands;
 pub mod config;
 pub mod draw;
+pub mod reveal;
 pub mod store;
 pub mod tmdb;
 
@@ -11,6 +12,7 @@ use tauri::Manager;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             // Documented local-data home: %LocalAppData%\tv-movie-spin\
             // (docs 03/06), rather than Tauri's identifier-named folder.
@@ -30,6 +32,9 @@ pub fn run() {
             commands::get_token_status,
             commands::set_tmdb_token,
             commands::draw_mystery,
+            commands::reveal_title,
+            commands::record_history,
+            commands::open_external,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

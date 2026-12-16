@@ -116,9 +116,81 @@ pub async fn draw_mystery(
     })
 }
 
+fn parse_media_type(s: &str) -> Result<MediaType, String> {
+    MediaType::from_storage(s).ok_or_else(|| format!("Unknown media type: {s}"))
+}
+
+fn load_token_or_err(data_dir: &std::path::Path) -> Result<String, String> {
+    config::load_token(data_dir).ok_or_else(|| {
+        "No TMDB token saved yet. Open Settings and paste your free TMDB Read Access Token."
+            .to_string()
+    })
+}
+
+#[tauri::command]
+pub async fn reveal_title(
+    tmdb_id: i64,
+    media_type: String,
+    state: State<'_, AppState>,
+) -> Result<crate::reveal::RevealOutcome, String> {
+    let token = load_token_or_err(&state.data_dir)?;
+    crate::reveal::reveal_title(
+        state.tmdb.as_ref(),
+        &token,
+        &state.db,
+        &state.data_dir,
+        parse_media_type(&media_type)?,
+        tmdb_id,
+    )
+    .await
+}
+
+#[derive(Debug, Serialize)]
+pub struct HistoryAck {
+    pub status: String,
+}
+
+#[tauri::command]
+pub fn record_history(
+    tmdb_id: i64,
+    media_type: String,
+    status: String,
+    state: State<'_, AppState>,
+) -> Result<HistoryAck, String> {
+    state
+        .db
+        .record_history(tmdb_id, parse_media_type(&media_type)?, &status)?;
+    Ok(HistoryAck { status })
+}
+
+/// Only `https://www.youtube.com/watch?v=…` (or bare youtube.com) URLs
+/// may be opened — the trailer button is the sole caller, and TMDB
+/// video keys are the only input that should ever reach the opener.
+fn is_youtube_watch_url(url: &str) -> bool {
+    let rest = url
+        .strip_prefix("https://www.youtube.com/watch?")
+        .or_else(|| url.strip_prefix("https://youtube.com/watch?"));
+    let Some(rest) = rest else { return false };
+    (rest.starts_with("v=") || rest.contains("&v="))
+        && rest
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_=&%.".contains(c))
+}
+
+#[tauri::command]
+pub fn open_external(url: String, app: tauri::AppHandle) -> Result<(), String> {
+    if !is_youtube_watch_url(&url) {
+        return Err("Only YouTube trailer links can be opened from the app.".to_string());
+    }
+    use tauri_plugin_opener::OpenerExt;
+    app.opener()
+        .open_url(&url, None::<&str>)
+        .map_err(|_| "Could not open the trailer link in your browser.".to_string())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{app_info, mystery_clue_from_cached};
+    use super::{app_info, is_youtube_watch_url, mystery_clue_from_cached};
     use crate::store::CachedTitle;
     use crate::tmdb::types::MediaType;
 
@@ -157,5 +229,23 @@ mod tests {
         assert_eq!(obj["genre_ids"], serde_json::json!([28, 878]));
         assert_eq!(obj["runtime_or_seasons"], "148 min");
         assert_eq!(obj["tmdb_id"], 27205);
+    }
+
+    #[test]
+    fn youtube_watch_url_validation_is_strict() {
+        assert!(is_youtube_watch_url(
+            "https://www.youtube.com/watch?v=YoHD9YEpossibly"
+        ));
+        assert!(is_youtube_watch_url(
+            "https://youtube.com/watch?v=abc-123_X"
+        ));
+        assert!(!is_youtube_watch_url("https://www.youtube.com/watch"));
+        assert!(!is_youtube_watch_url("https://youtu.be/abc123"));
+        assert!(!is_youtube_watch_url("https://vimeo.com/123"));
+        assert!(!is_youtube_watch_url("http://www.youtube.com/watch?v=abc"));
+        assert!(!is_youtube_watch_url(
+            "https://www.youtube.com/watch?v=abc&x=$(evil)"
+        ));
+        assert!(!is_youtube_watch_url("javascript:alert(1)"));
     }
 }

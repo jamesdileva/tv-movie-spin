@@ -8,7 +8,9 @@
 use super::query::DiscoverParams;
 use super::types::{DiscoverResponse, MediaType, TmdbDetails};
 use async_trait::async_trait;
+use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use std::collections::HashMap;
 use std::fmt;
 use std::time::Duration;
 
@@ -65,13 +67,93 @@ pub trait TmdbClient: Send + Sync {
         token: &str,
         params: &DiscoverParams,
     ) -> Result<DiscoverResponse, TmdbError>;
-    /// Runtime (movies) / season count (TV) for clue cards + filters.
+    /// Runtime (movies) / season count (TV) for clue cards + filters,
+    /// plus identity fields for the reveal fallback path.
     async fn details(
         &self,
         token: &str,
         media_type: MediaType,
         id: i64,
     ) -> Result<TmdbDetails, TmdbError>;
+    /// US subscription (`flatrate`) provider names, de-duplicated in
+    /// TMDB order. Empty when the title has no US flatrate offering.
+    async fn watch_providers(
+        &self,
+        token: &str,
+        media_type: MediaType,
+        id: i64,
+    ) -> Result<Vec<String>, TmdbError>;
+    /// Best YouTube trailer URL (Trailer preferred over Teaser over any
+    /// YouTube video), or `None` when TMDB lists no YouTube video.
+    async fn trailer_url(
+        &self,
+        token: &str,
+        media_type: MediaType,
+        id: i64,
+    ) -> Result<Option<String>, TmdbError>;
+}
+
+#[derive(Debug, Deserialize)]
+struct WatchProvidersResponse {
+    #[serde(default)]
+    results: HashMap<String, RegionProviders>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RegionProviders {
+    #[serde(default)]
+    flatrate: Option<Vec<ProviderEntry>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ProviderEntry {
+    provider_name: String,
+}
+
+/// US `flatrate` provider names only (doc 04), de-duped, order preserved.
+fn select_us_flatrate_providers(resp: &WatchProvidersResponse) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    if let Some(us) = resp.results.get("US")
+        && let Some(flatrate) = &us.flatrate
+    {
+        for p in flatrate {
+            if !out.contains(&p.provider_name) {
+                out.push(p.provider_name.clone());
+            }
+        }
+    }
+    out
+}
+
+#[derive(Debug, Deserialize)]
+struct VideosResponse {
+    #[serde(default)]
+    results: Vec<VideoEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+struct VideoEntry {
+    #[serde(default)]
+    site: String,
+    #[serde(rename = "type", default)]
+    video_type: String,
+    #[serde(default)]
+    key: String,
+}
+
+/// Prefer (YouTube, Trailer), then (YouTube, Teaser), then any YouTube.
+fn select_youtube_trailer_url(resp: &VideosResponse) -> Option<String> {
+    let pick = |want_type: &str| {
+        resp.results
+            .iter()
+            .find(|v| v.site == "YouTube" && v.video_type == want_type && !v.key.is_empty())
+    };
+    let chosen = pick("Trailer").or_else(|| pick("Teaser")).or_else(|| {
+        resp.results
+            .iter()
+            .find(|v| v.site == "YouTube" && !v.key.is_empty())
+    })?;
+    Some(format!("https://www.youtube.com/watch?v={}", chosen.key))
 }
 
 pub const DEFAULT_BASE_URL: &str = "https://api.themoviedb.org/3";
@@ -155,6 +237,28 @@ impl TmdbClient for TmdbHttpClient {
         let path = format!("/{}/{}", media_type.path_segment(), id);
         self.get_json(&path, token, None).await
     }
+
+    async fn watch_providers(
+        &self,
+        token: &str,
+        media_type: MediaType,
+        id: i64,
+    ) -> Result<Vec<String>, TmdbError> {
+        let path = format!("/{}/{}/watch/providers", media_type.path_segment(), id);
+        let resp: WatchProvidersResponse = self.get_json(&path, token, None).await?;
+        Ok(select_us_flatrate_providers(&resp))
+    }
+
+    async fn trailer_url(
+        &self,
+        token: &str,
+        media_type: MediaType,
+        id: i64,
+    ) -> Result<Option<String>, TmdbError> {
+        let path = format!("/{}/{}/videos", media_type.path_segment(), id);
+        let resp: VideosResponse = self.get_json(&path, token, None).await?;
+        Ok(select_youtube_trailer_url(&resp))
+    }
 }
 
 #[cfg(test)]
@@ -178,6 +282,13 @@ mod tests {
             "unauthorized" => {
                 include_str!("../../../fixtures/tmdb/error_unauthorized.json").to_string()
             }
+            "providers_us" => {
+                include_str!("../../../fixtures/tmdb/watch_providers_us.json").to_string()
+            }
+            "providers_none" => {
+                include_str!("../../../fixtures/tmdb/watch_providers_none.json").to_string()
+            }
+            "videos" => include_str!("../../../fixtures/tmdb/videos_trailer.json").to_string(),
             _ => panic!("unknown fixture {name}"),
         }
     }
@@ -272,5 +383,85 @@ mod tests {
             .await
             .expect("tv details");
         assert_eq!(tv.number_of_seasons, Some(2));
+    }
+
+    #[tokio::test]
+    async fn watch_providers_selects_us_flatrate_only() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/movie/27205/watch/providers"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_raw(fixture("providers_us"), "application/json"),
+            )
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/tv/999001/watch/providers"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_raw(fixture("providers_none"), "application/json"),
+            )
+            .mount(&server)
+            .await;
+
+        let client = TmdbHttpClient::with_base_url(&server.uri()).unwrap();
+        let providers = client
+            .watch_providers(TOKEN, MediaType::Movie, 27205)
+            .await
+            .expect("providers");
+        // US flatrate only: no GB MUBI, no US rent/buy entries.
+        assert_eq!(
+            providers,
+            vec!["Netflix".to_string(), "Apple TV Plus".to_string()]
+        );
+
+        let none = client
+            .watch_providers(TOKEN, MediaType::Tv, 999001)
+            .await
+            .expect("providers none");
+        assert!(none.is_empty(), "rent/buy-only US title yields no badges");
+    }
+
+    #[tokio::test]
+    async fn trailer_url_prefers_youtube_trailer_over_teaser_and_vimeo() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/movie/27205/videos"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_raw(fixture("videos"), "application/json"),
+            )
+            .mount(&server)
+            .await;
+
+        let client = TmdbHttpClient::with_base_url(&server.uri()).unwrap();
+        let url = client
+            .trailer_url(TOKEN, MediaType::Movie, 27205)
+            .await
+            .expect("trailer lookup")
+            .expect("a trailer exists");
+        assert_eq!(url, "https://www.youtube.com/watch?v=YoHD9YEpossibly");
+    }
+
+    #[test]
+    fn trailer_selection_falls_back_teaser_then_any_youtube_then_none() {
+        let mk = |site: &str, kind: &str, key: &str| VideoEntry {
+            site: site.into(),
+            video_type: kind.into(),
+            key: key.into(),
+        };
+        let teaser_only = VideosResponse {
+            results: vec![mk("YouTube", "Teaser", "t1")],
+        };
+        assert_eq!(
+            select_youtube_trailer_url(&teaser_only).as_deref(),
+            Some("https://www.youtube.com/watch?v=t1")
+        );
+        let other_only = VideosResponse {
+            results: vec![mk("Vimeo", "Trailer", "v1")],
+        };
+        assert_eq!(select_youtube_trailer_url(&other_only), None);
+        let empty = VideosResponse { results: vec![] };
+        assert_eq!(select_youtube_trailer_url(&empty), None);
     }
 }

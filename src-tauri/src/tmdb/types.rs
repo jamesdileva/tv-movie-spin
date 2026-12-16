@@ -127,13 +127,35 @@ pub struct DiscoverResponse {
     pub results: Vec<TmdbTitle>,
 }
 
-/// Subset of `/movie/{id}` / `/tv/{id}` details the draw needs.
+/// Subset of `/movie/{id}` / `/tv/{id}` details: runtime/seasons for
+/// the draw (Sprint 2+) plus the identity fields the Sprint 5 reveal
+/// needs when a title is not already in the local cache.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct TmdbDetails {
+    #[serde(default)]
+    pub id: Option<i64>,
     #[serde(default)]
     pub runtime: Option<i32>,
     #[serde(default)]
     pub number_of_seasons: Option<i32>,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub release_date: Option<String>,
+    #[serde(default)]
+    pub first_air_date: Option<String>,
+    #[serde(default)]
+    pub vote_average: Option<f64>,
+    #[serde(default)]
+    pub vote_count: Option<i64>,
+    #[serde(default)]
+    pub genre_ids: Vec<i32>,
+    #[serde(default)]
+    pub overview: Option<String>,
+    #[serde(default)]
+    pub poster_path: Option<String>,
 }
 
 #[cfg(test)]

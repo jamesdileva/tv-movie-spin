@@ -73,3 +73,45 @@ export async function drawMystery(
 ): Promise<MysteryDrawOutcome> {
   return invoke<MysteryDrawOutcome>("draw_mystery", { request });
 }
+
+export interface RevealOutcome {
+  tmdb_id: number;
+  media_type: "movie" | "tv";
+  title: string;
+  release_year: number | null;
+  vote_average: number;
+  vote_count: number;
+  genre_ids: number[];
+  hook: string | null;
+  runtime_or_seasons: string | null;
+  poster_data_url: string | null;
+  trailer_url: string | null;
+  us_providers: string[];
+}
+
+/** Full reveal for one flipped card (poster bytes come back cached). */
+export async function revealTitle(
+  tmdbId: number,
+  mediaType: "movie" | "tv",
+): Promise<RevealOutcome> {
+  return invoke<RevealOutcome>("reveal_title", {
+    tmdbId,
+    mediaType,
+  });
+}
+
+export type HistoryStatus = "watched" | "vetoed" | "saved";
+
+/** Persist a Watch/Save/Veto choice; watched/vetoed are excluded from future draws. */
+export async function recordHistory(
+  tmdbId: number,
+  mediaType: "movie" | "tv",
+  status: HistoryStatus,
+): Promise<void> {
+  await invoke("record_history", { tmdbId, mediaType, status });
+}
+
+/** Open a (Rust-validated) YouTube trailer URL in the user's browser. */
+export async function openTrailer(url: string): Promise<void> {
+  await invoke("open_external", { url });
+}

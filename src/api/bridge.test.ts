@@ -12,6 +12,9 @@ import {
   drawMystery,
   getAppInfo,
   getTokenStatus,
+  openTrailer,
+  recordHistory,
+  revealTitle,
   setTmdbToken,
 } from "./bridge";
 
@@ -87,5 +90,36 @@ describe("drawMystery", () => {
     };
     await expect(drawMystery(request)).resolves.toEqual(outcome);
     expect(mockInvoke).toHaveBeenCalledWith("draw_mystery", { request });
+  });
+});
+
+describe("reveal + history bridge", () => {
+  beforeEach(() => {
+    mockInvoke.mockReset();
+  });
+
+  it("requests a reveal by id + media type", async () => {
+    mockInvoke.mockResolvedValueOnce({ title: "Inception" });
+    await expect(revealTitle(27205, "movie")).resolves.toEqual({
+      title: "Inception",
+    });
+    expect(mockInvoke).toHaveBeenCalledWith("reveal_title", {
+      tmdbId: 27205,
+      mediaType: "movie",
+    });
+  });
+
+  it("records history choices and trailer opens", async () => {
+    mockInvoke.mockResolvedValue(undefined);
+    await recordHistory(95396, "tv", "watched");
+    expect(mockInvoke).toHaveBeenCalledWith("record_history", {
+      tmdbId: 95396,
+      mediaType: "tv",
+      status: "watched",
+    });
+    await openTrailer("https://www.youtube.com/watch?v=abc123");
+    expect(mockInvoke).toHaveBeenCalledWith("open_external", {
+      url: "https://www.youtube.com/watch?v=abc123",
+    });
   });
 });

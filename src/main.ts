@@ -2,8 +2,12 @@ import {
   drawMystery,
   getAppInfo,
   getTokenStatus,
+  openTrailer,
+  recordHistory,
+  revealTitle,
   setTmdbToken,
   type MysteryClue,
+  type RevealOutcome,
 } from "./api/bridge";
 import {
   canConfirmBanish,
@@ -14,7 +18,18 @@ import {
   type FormatFilter,
   type GenreCardDef,
 } from "./state/genres";
-import { formatClueLines } from "./state/mystery";
+import { formatClueLines, genreNamesForClue } from "./state/mystery";
+import {
+  canFlipCard,
+  canMulligan,
+  chooseFlip,
+  clueKey,
+  createFlipState,
+  flipCard,
+  useMulligan,
+  type FlipState,
+  type HistoryStatus,
+} from "./state/reveal";
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -98,8 +113,34 @@ function wireGameLoop(): void {
   const mysteryError = mustQuery<HTMLElement>("#mystery-error");
   const mysteryExpanded = mustQuery<HTMLElement>("#mystery-expanded");
   const restartBtn = mustQuery<HTMLButtonElement>("#restart-button");
+  const revealPanel = mustQuery<HTMLElement>("#reveal-panel");
+  const revealPoster = mustQuery<HTMLImageElement>("#reveal-poster");
+  const revealPosterPlaceholder = mustQuery<HTMLElement>(
+    "#reveal-poster-placeholder",
+  );
+  const revealTitleEl = mustQuery<HTMLElement>("#reveal-title");
+  const revealMeta = mustQuery<HTMLElement>("#reveal-meta");
+  const revealHook = mustQuery<HTMLElement>("#reveal-hook");
+  const revealProviders = mustQuery<HTMLElement>("#reveal-providers");
+  const revealTrailerBtn = mustQuery<HTMLButtonElement>("#reveal-trailer");
+  const revealStatus = mustQuery<HTMLElement>("#reveal-status");
+  const watchBtn = mustQuery<HTMLButtonElement>("#action-watch");
+  const saveBtn = mustQuery<HTMLButtonElement>("#action-save");
+  const vetoBtn = mustQuery<HTMLButtonElement>("#action-veto");
+  const mulliganBtn = mustQuery<HTMLButtonElement>("#action-mulligan");
 
   let selected = new Set<string>();
+  let flipState: FlipState = createFlipState();
+  let currentReveal: RevealOutcome | null = null;
+  let cardEls = new Map<
+    string,
+    {
+      btn: HTMLButtonElement;
+      img: HTMLImageElement;
+      placeholder: HTMLElement;
+      backTitle: HTMLElement;
+    }
+  >();
 
   const readFormat = (): FormatFilter => formatSelect.value as FormatFilter;
 
@@ -148,29 +189,199 @@ function wireGameLoop(): void {
 
   function startBanishStep(): void {
     selected = new Set<string>();
+    flipState = createFlipState();
+    currentReveal = null;
+    revealPanel.hidden = true;
     buildHand(dealBanishHand(readFormat()));
     refreshSelectionUi();
     mysterySection.hidden = true;
     banishSection.hidden = false;
   }
 
+  function refreshCardButtons(): void {
+    for (const [key, refs] of cardEls) {
+      refs.btn.disabled = !canFlipCard(flipState, key);
+    }
+  }
+
+  function updateRevealActions(): void {
+    const locked = flipState.locked;
+    watchBtn.disabled = locked || !currentReveal;
+    saveBtn.disabled = locked || !currentReveal;
+    vetoBtn.disabled = locked || !currentReveal;
+    mulliganBtn.hidden = !canMulligan(flipState);
+    mulliganBtn.disabled = locked || !currentReveal;
+  }
+
+  function renderRevealPanel(r: RevealOutcome): void {
+    revealPanel.hidden = false;
+    revealTitleEl.textContent = r.title;
+    const genres = genreNamesForClue(r.media_type, r.genre_ids);
+    const metaParts = [
+      r.release_year !== null ? String(r.release_year) : null,
+      genres.length > 0 ? genres.join(" • ") : null,
+      `Rating ${r.vote_average.toFixed(1)}`,
+      r.runtime_or_seasons,
+    ].filter((p): p is string => p !== null);
+    revealMeta.textContent = metaParts.join(" · ");
+    revealHook.textContent = r.hook ?? "No synopsis available.";
+    if (r.poster_data_url) {
+      revealPoster.src = r.poster_data_url;
+      revealPoster.alt = `${r.title} poster`;
+      revealPoster.hidden = false;
+      revealPosterPlaceholder.hidden = true;
+    } else {
+      revealPoster.hidden = true;
+      revealPosterPlaceholder.hidden = false;
+    }
+    revealProviders.replaceChildren();
+    if (r.us_providers.length === 0) {
+      const badge = document.createElement("span");
+      badge.className = "provider-badge";
+      badge.textContent = "No US subscription streaming listed";
+      revealProviders.appendChild(badge);
+    } else {
+      for (const name of r.us_providers) {
+        const badge = document.createElement("span");
+        badge.className = "provider-badge";
+        badge.textContent = name;
+        revealProviders.appendChild(badge);
+      }
+    }
+    revealTrailerBtn.hidden = !r.trailer_url;
+    revealTrailerBtn.dataset.url = r.trailer_url ?? "";
+    revealStatus.textContent = "";
+    updateRevealActions();
+  }
+
+  async function onFlipCard(
+    key: string,
+    clue: MysteryClue,
+    refs: {
+      img: HTMLImageElement;
+      placeholder: HTMLElement;
+      backTitle: HTMLElement;
+    },
+  ): Promise<void> {
+    if (!canFlipCard(flipState, key)) return;
+    mysteryError.textContent = "";
+    mysteryStatus.textContent = "Revealing…";
+    try {
+      const reveal = await revealTitle(clue.tmdb_id, clue.media_type);
+      flipState = flipCard(flipState, key);
+      currentReveal = reveal;
+      const btn = cardEls.get(key)?.btn;
+      btn?.classList.add("revealed");
+      if (reveal.poster_data_url) {
+        refs.img.src = reveal.poster_data_url;
+        refs.img.hidden = false;
+        refs.placeholder.hidden = true;
+      } else {
+        refs.img.hidden = true;
+        refs.placeholder.hidden = false;
+      }
+      refs.backTitle.textContent = reveal.title;
+      mysteryStatus.textContent = "";
+      renderRevealPanel(reveal);
+      refreshCardButtons();
+    } catch (error) {
+      mysteryStatus.textContent = "";
+      mysteryError.textContent = errorText(error);
+    }
+  }
+
+  function onMulligan(): void {
+    if (!canMulligan(flipState) || flipState.revealedKey === null) return;
+    const deadKey = flipState.revealedKey;
+    flipState = useMulligan(flipState);
+    currentReveal = null;
+    const refs = cardEls.get(deadKey);
+    refs?.btn.classList.add("dead");
+    revealPanel.hidden = true;
+    mysteryStatus.textContent =
+      "Mulligan used — flip another card. This one is locked out.";
+    refreshCardButtons();
+    for (const [key, entry] of cardEls) {
+      if (canFlipCard(flipState, key)) {
+        entry.btn.focus();
+        break;
+      }
+    }
+  }
+
+  async function onChoose(status: HistoryStatus): Promise<void> {
+    if (!currentReveal || flipState.locked) return;
+    const reveal = currentReveal;
+    try {
+      await recordHistory(reveal.tmdb_id, reveal.media_type, status);
+    } catch (error) {
+      revealStatus.textContent = errorText(error);
+      return;
+    }
+    flipState = chooseFlip(flipState, status);
+    const verb =
+      status === "watched"
+        ? "Locked in — enjoy the watch!"
+        : status === "saved"
+          ? "Saved for later."
+          : "Vetoed — we'll never deal this again.";
+    revealStatus.textContent = `${verb} (${reveal.title})`;
+    refreshCardButtons();
+    updateRevealActions();
+  }
+
   function renderMysteryCards(cards: MysteryClue[]): void {
     mysteryHand.replaceChildren();
+    cardEls = new Map();
+    flipState = createFlipState();
+    currentReveal = null;
+    revealPanel.hidden = true;
     cards.forEach((clue, i) => {
-      const card = document.createElement("article");
-      card.className = `mystery-card deal-${Math.min(i + 1, 3)}`;
-      card.setAttribute(
+      const key = clueKey(clue.media_type, clue.tmdb_id);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `mystery-card deal-${Math.min(i + 1, 3)}`;
+      btn.setAttribute(
         "aria-label",
         `Mystery card: ${formatClueLines(clue).join(", ")}`,
       );
+
+      const inner = document.createElement("span");
+      inner.className = "card-inner";
+
+      const front = document.createElement("span");
+      front.className = "card-face card-front";
       formatClueLines(clue).forEach((line, lineIndex) => {
         const span = document.createElement("span");
         span.className = lineIndex === 0 ? "clue-year" : "clue-line";
         span.textContent = line;
-        card.appendChild(span);
+        front.appendChild(span);
       });
-      mysteryHand.appendChild(card);
+
+      const back = document.createElement("span");
+      back.className = "card-face card-back";
+      const img = document.createElement("img");
+      img.className = "poster-thumb";
+      img.alt = "";
+      img.hidden = true;
+      const placeholder = document.createElement("span");
+      placeholder.className = "poster-placeholder";
+      placeholder.textContent = "Poster unavailable";
+      placeholder.hidden = true;
+      const backTitle = document.createElement("span");
+      backTitle.className = "revealed-title";
+      back.append(img, placeholder, backTitle);
+
+      inner.append(front, back);
+      btn.appendChild(inner);
+      const refs = { img, placeholder, backTitle };
+      btn.addEventListener("click", () => {
+        void onFlipCard(key, clue, refs);
+      });
+      cardEls.set(key, { btn, ...refs });
+      mysteryHand.appendChild(btn);
     });
+    refreshCardButtons();
   }
 
   async function confirmDraw(banished: ReadonlySet<string>): Promise<void> {
@@ -199,14 +410,31 @@ function wireGameLoop(): void {
       } else if (outcome.cards.length < 3) {
         mysteryStatus.textContent = `Only ${outcome.cards.length} title${outcome.cards.length === 1 ? "" : "s"} matched — widen the era or start over with fewer banishes.`;
       } else {
-        mysteryStatus.textContent =
-          "Pick by the clues — flipping arrives next sprint.";
+        mysteryStatus.textContent = "Flip a card to reveal your pick.";
       }
     } catch (error) {
       mysteryStatus.textContent = "";
       mysteryError.textContent = errorText(error);
     }
   }
+
+  watchBtn.addEventListener("click", () => {
+    void onChoose("watched");
+  });
+  saveBtn.addEventListener("click", () => {
+    void onChoose("saved");
+  });
+  vetoBtn.addEventListener("click", () => {
+    void onChoose("vetoed");
+  });
+  mulliganBtn.addEventListener("click", onMulligan);
+  revealTrailerBtn.addEventListener("click", () => {
+    const url = revealTrailerBtn.dataset.url ?? "";
+    if (!url) return;
+    void openTrailer(url).catch((error: unknown) => {
+      revealStatus.textContent = errorText(error);
+    });
+  });
 
   confirmBtn.addEventListener("click", () => {
     void confirmDraw(new Set(selected));

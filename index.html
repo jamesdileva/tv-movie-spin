@@ -107,7 +107,7 @@
         >
           <h2 id="mystery-title">Step 3 · The mystery draw</h2>
           <p class="mystery-hint">
-            Read the clues. Flipping a card arrives in Sprint 5.
+            Read the clues, then flip a card to commit.
           </p>
           <p id="mystery-expanded" class="expanded-badge" hidden>
             Expanded pool slightly to find 3 matches
@@ -119,6 +119,56 @@
             aria-label="Mystery cards"
           ></div>
           <p id="mystery-status" class="mystery-status" aria-live="polite"></p>
+
+          <div id="reveal-panel" class="reveal-panel" hidden>
+            <img id="reveal-poster" class="reveal-poster" alt="" hidden />
+            <div
+              id="reveal-poster-placeholder"
+              class="reveal-poster-placeholder"
+              hidden
+            >
+              Poster unavailable
+            </div>
+            <div class="reveal-body">
+              <h3 id="reveal-title"></h3>
+              <p id="reveal-meta" class="reveal-meta"></p>
+              <p id="reveal-hook" class="reveal-hook"></p>
+              <p class="reveal-providers-label">Streaming (US subscription)</p>
+              <div id="reveal-providers" class="reveal-providers"></div>
+              <button
+                type="button"
+                id="reveal-trailer"
+                class="ghost-button"
+                hidden
+              >
+                Watch trailer
+              </button>
+              <div class="reveal-actions">
+                <button type="button" id="action-watch" class="primary-button">
+                  Watch
+                </button>
+                <button type="button" id="action-save" class="ghost-button">
+                  Save
+                </button>
+                <button
+                  type="button"
+                  id="action-veto"
+                  class="ghost-button danger-button"
+                >
+                  Veto
+                </button>
+                <button type="button" id="action-mulligan" class="ghost-button">
+                  Mulligan (1)
+                </button>
+              </div>
+              <p
+                id="reveal-status"
+                class="reveal-status"
+                aria-live="polite"
+              ></p>
+            </div>
+          </div>
+
           <p id="mystery-error" class="mystery-error" aria-live="polite"></p>
           <button type="button" id="restart-button" class="ghost-button">
             Start over
@@ -126,7 +176,7 @@
         </section>
 
         <p class="sprint-note">
-          Sprint 4 — mystery draw.
+          Sprint 5 — flip &amp; commit.
           <span data-app-version>v0.1.0</span>
         </p>
       </main>

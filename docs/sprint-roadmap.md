@@ -12,7 +12,7 @@ Blueprint phase mapping: **V1 (MVP)** = Sprints 1–5 + 8 release · **V2** = Sp
 | 2 | TMDB client, curation gates, SQLite, Settings/token | ✅ Done (2026-12-16) |
 | 3 | Core loop UI: controls + Banish hand | ✅ Done (2026-12-16) |
 | 4 | Mystery draw (3 clue cards) + fallback relaxation | ✅ Done (2026-12-16) |
-| 5 | Reveal: poster/hook/trailer/providers, mulligan, history | ⬜ Not started |
+| 5 | Reveal: poster/hook/trailer/providers, mulligan, history | ✅ Done (2026-12-16) |
 | 6 | Wildcard modifiers | ⬜ Not started |
 | 7 | Polish, accessibility, offline/error states, performance | ⬜ Not started |
 | 8 | V1.0 release: packaging, GitHub Release, smoke test | ⬜ Not started |
@@ -46,10 +46,10 @@ Blueprint phase mapping: **V1 (MVP)** = Sprints 1–5 + 8 release · **V2** = Sp
 - **Scope:** Draw command returning 3 distinct clue DTOs (year • genres • rating • runtime/seasons, no title/poster); face-down card UI + deal animation; single-pass fallback relaxation with "Expanded pool" badge; empty/error states (no token, offline, zero results).
 - **Exit criteria:** Full flow controls→banish→3 clue cards works live; forced narrow-filter case (e.g. 90s + Horror + Crowd-Pleaser-scale floors) either relaxes with badge or explains itself — never a dead screen or silent foreign/low-quality filler. **Met live 2026-12-16** with the maintainer's saved token (UI-only verification, token file never read by agent): default Both draw and narrow Movies/90s-&-Older/Under-2-Hours/Horror-banished draw both dealt 3 clue cards honoring every filter (runtimes 110–118 min, years ≤1999, no Horror genres); fallback unit-tested (Sprint 2) + badge wiring verified. Two live-found defects fixed in-sprint: `[hidden]` CSS override making the badge always-visible, and page-1 popularity bias (now gathers+shuffles a ~60-title raw pool across random pages before evaluating, per doc 04).
 
-## Sprint 5 — Reveal, providers, mulligan, history actions (→ V1 feature-complete)
+## Sprint 5 — Reveal, providers, mulligan, history actions (→ V1 feature-complete) ✅
 - **Goal:** Complete the loop; the pick you watch.
 - **Scope:** Flip reveal (poster via local cache, title, 2-sentence hook, YouTube trailer link, US `flatrate` provider badges); **1 Mulligan** rule (only when first pick already seen); Watched/Veto/Save actions persisted to `user_history` and enforced in subsequent draws; poster placeholder/offline fallbacks.
-- **Exit criteria:** End-to-end loop on the built `.exe`: draw → flip → providers correct vs TMDB → mark watched → confirm it never re-deals; mulligan spends exactly once; fixtures cover no-providers + seen-title cases.
+- **Exit criteria:** End-to-end loop on the built `.exe`: draw → flip → providers correct vs TMDB → mark watched → confirm it never re-deals; mulligan spends exactly once; fixtures cover no-providers + seen-title cases. **Met live 2026-12-16** (maintainer's token, UI-only): flip → poster (disk-cached) + 2-sentence hook + US provider badges (HBO Max / Paramount+ channels / Prime Video etc.) + YouTube trailer opens externally; Mulligan spent exactly once (first card dead, button gone, second flip commits); Watch recorded `watched` and Save recorded `saved` in SQLite (verified externally), watched titles excluded by the draw service (unit-proven). Fixtures cover US-flatrate, rent/buy-only (no badges), and trailer-over-teaser/Vimeo selection.
 
 ## Sprint 6 — Wildcard modifiers (V2)
 - **Goal:** Deal 2, play 0–1 modifiers that reshape the pool.

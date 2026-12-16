@@ -1,0 +1,14 @@
+{
+  "id": 999001,
+  "results": {
+    "US": {
+      "link": "https://www.themoviedb.org/movie/999001/watch",
+      "rent": [
+        { "display_priority": 1, "logo_path": "/peU85I2SlAzqzFcpgtf3nuJbCf.jpg", "provider_id": 3, "provider_name": "Google Play Movies" }
+      ],
+      "buy": [
+        { "display_priority": 2, "logo_path": "/dvJocWSY2B7cBxfzjpdbJ2gPWF.jpg", "provider_id": 2, "provider_name": "Apple TV" }
+      ]
+    }
+  }
+}

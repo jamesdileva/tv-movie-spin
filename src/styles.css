@@ -102,10 +102,14 @@ input:focus-visible {
 
 .stage {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* safe center: centers when content fits, top-aligns (scrollable)
+     instead of clipping when the reveal panel makes the page tall. */
+  justify-content: safe center;
   gap: 1.25rem;
   padding: 2rem 1rem;
   text-align: center;
@@ -236,14 +240,44 @@ input:focus-visible {
 
 .mystery-card {
   width: 170px;
-  min-height: 240px;
+  height: 240px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  perspective: 800px;
+  animation: deal-in 320ms ease both;
+}
+
+.mystery-card:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.mystery-card.dead {
+  opacity: 0.45;
+  filter: saturate(0.3);
+}
+
+.card-inner {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 450ms ease;
+}
+
+.mystery-card.revealed .card-inner {
+  transform: rotateY(180deg);
+}
+
+.card-face {
+  position: absolute;
+  inset: 0;
   border-radius: 12px;
-  border: 1px solid var(--accent);
-  background: repeating-linear-gradient(
-    45deg,
-    #23242a 0 10px,
-    #1d1f24 10px 20px
-  );
+  backface-visibility: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -251,7 +285,51 @@ input:focus-visible {
   gap: 0.65rem;
   padding: 1.25rem 1rem;
   text-align: center;
-  animation: deal-in 320ms ease both;
+}
+
+.card-front {
+  border: 1px solid var(--accent);
+  background: repeating-linear-gradient(
+    45deg,
+    #23242a 0 10px,
+    #1d1f24 10px 20px
+  );
+}
+
+.card-back {
+  border: 1px solid var(--accent);
+  background: var(--panel);
+  transform: rotateY(180deg);
+  padding: 0;
+  overflow: hidden;
+  justify-content: flex-start;
+}
+
+.poster-thumb {
+  width: 100%;
+  height: 150px;
+  object-fit: cover;
+  display: block;
+}
+
+.poster-placeholder {
+  width: 100%;
+  height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  background: repeating-linear-gradient(
+    45deg,
+    #23242a 0 10px,
+    #1d1f24 10px 20px
+  );
+}
+
+.revealed-title {
+  padding: 0.6rem 0.75rem;
+  font-weight: 700;
+  font-size: 0.95rem;
 }
 
 .mystery-card.deal-1 {
@@ -298,6 +376,103 @@ input:focus-visible {
   color: #e08a84;
   min-height: 1.2em;
   margin: 0.25rem 0 0.75rem;
+}
+
+.reveal-panel {
+  display: flex;
+  gap: 1.25rem;
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  padding: 1rem;
+  margin: 1rem auto 0.25rem;
+  max-width: 42rem;
+  width: 100%;
+}
+
+.reveal-poster {
+  width: 160px;
+  height: 240px;
+  object-fit: cover;
+  border-radius: 8px;
+  flex: none;
+}
+
+.reveal-poster-placeholder {
+  width: 160px;
+  height: 240px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--muted);
+  border: 1px dashed var(--panel-border);
+  border-radius: 8px;
+  padding: 0.75rem;
+}
+
+.reveal-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.reveal-body h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1.5rem;
+}
+
+.reveal-meta {
+  color: var(--accent);
+  margin: 0 0 0.6rem;
+  font-size: 0.9rem;
+}
+
+.reveal-hook {
+  margin: 0 0 0.85rem;
+  line-height: 1.45;
+}
+
+.reveal-providers-label {
+  margin: 0 0 0.35rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.reveal-providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.85rem;
+}
+
+.provider-badge {
+  border: 1px solid var(--panel-border);
+  background: var(--bg);
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.85rem;
+}
+
+.reveal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+}
+
+.danger-button {
+  color: #e08a84;
+  border-color: #6e3a36;
+}
+
+.reveal-status {
+  color: var(--muted);
+  min-height: 1.2em;
+  margin: 0.6rem 0 0;
 }
 
 .expanded-badge {

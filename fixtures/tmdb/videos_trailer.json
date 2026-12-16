@@ -1,0 +1,35 @@
+{
+  "id": 27205,
+  "results": [
+    {
+      "iso_639_1": "en",
+      "iso_3166_1": "US",
+      "name": "Official Teaser",
+      "key": "teaserKey123",
+      "site": "YouTube",
+      "size": 1080,
+      "type": "Teaser",
+      "official": true
+    },
+    {
+      "iso_639_1": "en",
+      "iso_3166_1": "US",
+      "name": "Vimeo Clip (ignored)",
+      "key": "vimeo123",
+      "site": "Vimeo",
+      "size": 1080,
+      "type": "Trailer",
+      "official": true
+    },
+    {
+      "iso_639_1": "en",
+      "iso_3166_1": "US",
+      "name": "Official Trailer",
+      "key": "YoHD9YEpossibly",
+      "site": "YouTube",
+      "size": 2160,
+      "type": "Trailer",
+      "official": true
+    }
+  ]
+}

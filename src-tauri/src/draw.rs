@@ -411,6 +411,24 @@ mod tests {
                 .cloned()
                 .unwrap_or_default())
         }
+
+        async fn watch_providers(
+            &self,
+            _token: &str,
+            _media_type: MediaType,
+            _id: i64,
+        ) -> Result<Vec<String>, TmdbError> {
+            Ok(vec![])
+        }
+
+        async fn trailer_url(
+            &self,
+            _token: &str,
+            _media_type: MediaType,
+            _id: i64,
+        ) -> Result<Option<String>, TmdbError> {
+            Ok(None)
+        }
     }
 
     fn title(id: i64) -> TmdbTitle {
@@ -470,6 +488,7 @@ mod tests {
             TmdbDetails {
                 runtime: Some(148),
                 number_of_seasons: None,
+                ..Default::default()
             },
         );
 
@@ -528,6 +547,7 @@ mod tests {
             TmdbDetails {
                 runtime: None,
                 number_of_seasons: Some(2),
+                ..Default::default()
             },
         );
 
@@ -557,6 +577,7 @@ mod tests {
                 TmdbDetails {
                     runtime: mins,
                     number_of_seasons: None,
+                    ..Default::default()
                 },
             );
         };
