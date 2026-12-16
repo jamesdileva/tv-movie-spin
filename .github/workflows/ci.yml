@@ -1,0 +1,46 @@
+name: CI
+
+# Docs-check runs on every push/PR (repo is docs-only until Sprint 1).
+# The Windows .exe build job triggers only once app paths change (Sprint 1+),
+# or manually via "Run workflow". See docs/architecture/07-packaging-and-releases.md.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  docs-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Required docs exist
+        run: |
+          set -e
+          for f in README.md AGENTS.md worklog.md CHANGELOG.md LICENSE SECURITY.md \
+                   docs/sprint-roadmap.md \
+                   docs/architecture/01-overview.md docs/architecture/02-system-design.md \
+                   docs/architecture/03-data-model.md docs/architecture/04-api-and-tmdb.md \
+                   docs/architecture/05-ui-ux-and-game-loop.md docs/architecture/06-security-and-config.md \
+                   docs/architecture/07-packaging-and-releases.md docs/architecture/08-testing-and-quality.md; do
+            test -f "$f" || { echo "Missing: $f"; exit 1; }
+          done
+          echo "All required docs present."
+
+  build-exe:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install frontend deps
+        run: npm install
+      - name: Build .exe
+        run: npm run tauri build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tv-movie-spin-exe
+          path: src-tauri/target/release/bundle/**/*.exe
+          if-no-files-found: error

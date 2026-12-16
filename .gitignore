@@ -1,0 +1,58 @@
+# --- Secrets & local config (NEVER commit) ---
+.env
+.env.*
+!.env.example
+*.local
+config.json
+settings.json
+token.txt
+*token*
+!**/*token*.md
+
+# --- Rust / Tauri ---
+target/
+src-tauri/target/
+**/*.rs.bk
+Cargo.lock.lib.bk
+
+# --- Node / Vite ---
+node_modules/
+dist/
+dist-ssr/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# --- Local data (SQLite, caches) ---
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+roulette.db
+poster-cache/
+cache/
+
+# --- Build output ---
+*.exe
+*.msi
+src-tauri/WixTools/
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+*.suo
+*.user
+.vs/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# --- Logs / temp ---
+*.log
+logs/
+tmp/
+temp/
