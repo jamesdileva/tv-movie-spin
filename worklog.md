@@ -28,7 +28,7 @@ Format:
 - **Tested/Verified:**
   - Toolchain present locally: Rust/Cargo 1.98, Node 24, .NET 10 (not used), `gh` authenticated as `jamesdileva`.
   - All suite files present on disk; links in `README.md`/`AGENTS.md` resolve to created paths; `.gitignore` rules reviewed (no real secrets exist yet to leak).
-  - GitHub repo created public as `tv-movie-spin`; first commit pushed (see Commit/Push).
+  - GitHub repo created public as `tv-movie-spin` (MIT detected, topics added); initial commit `8c1c3fd` pushed; GitHub Actions CI run `49686690554` completed **success** (docs-check; Windows `.exe` job is `workflow_dispatch`-only until Sprint 1).
 - **Commit/Push:** branch `main`, initial commit `docs: Sprint 0 architecture suite, sprint roadmap, and repo scaffold` → `github.com/jamesdileva/tv-movie-spin`.
 - **Decisions/Notes/Follow-ups:**
   - ADR `0001-tauri-vanilla-ts.md` — Tauri v2 + vanilla TS rationale (vs WPF/WinUI, React, Electron, PySide).
