@@ -16,6 +16,20 @@ Format:
 
 ---
 
+## 2026-12-16 — Sprint 8: V1.0 release (+ final polish pass & audit)
+- **Status:** Verified — shipped v1.0.0
+- **Plan/Scope:** Branch `sprint/8-release-v1`. Maintainer-requested final audit gate before tagging: dependency audits (npm + cargo), dead-code/TODO/`unwrap` scan, security re-check (token logging, capabilities, CSP, opener validation), docs-link audit, duplicate-crate review — findings fixed or recorded. Then custom app icon (replacing Tauri template icons), version bump to 1.0.0 everywhere, README screenshot + final size/perf notes, clean-profile smoke test (fresh `LOCALAPPDATA`), production build, tag `v1.0.0`, GitHub Release with portable `.exe` + NSIS setup + SHA-256 sums.
+- **Implemented:**
+  - Audit findings fixed: `cargo update` cleared all 11 RustSec advisories in transitive deps (rustls/quinn families); custom icon (dark tile, amber spin-ring + play, PIL-generated png/ico set; template Square/Store/icns icons removed, bundle icon list trimmed to the Windows set); version 1.0.0 in package/Cargo/tauri.conf/fallback/UI-agent strings; README screenshot (`docs/images/mystery-draw.png`, cropped app window) + v1.0.0 badge + final verified sizes; sprint-note footer text generalized.
+  - Audit record: `npm audit` 0 vulnerabilities; `cargo audit` 0 vulnerabilities after update (3 unmaintained warnings: `zbus*`, Linux D-Bus transitives of the opener plugin, not compiled into the Windows binary); no TODO/FIXME/XXX/HACK anywhere; no `console.*`/`println!`/`dbg!` in production code; production `unwrap/expect` = only the standard Tauri `run().expect(...)` startup line (all other hits are tests); token handling re-verified (no logging, Bearer-only in Rust, capabilities still `core:default` + plugin Rust API only, strict CSP, YouTube-only opener validator); docs links 23 checked / 0 broken; duplicate crates are transitive version splits (incl. dev-only wiremock base64) with no safe unification.
+- **Tested/Verified:**
+  - Full gate green: Rust **49 tests**, frontend **34 tests**, clippy `-D warnings`, fmt, ESLint, typecheck, Prettier — `npm audit` 0, `cargo audit` 0 vulns.
+  - Production build ✅: portable `tv-movie-spin.exe` 8.74 MiB, NSIS setup 3.24 MiB (`TV Movie Spin_1.0.0_x64-setup.exe`).
+  - Clean-profile smoke ✅: fresh temp `LOCALAPPDATA` → app launches, creates `tv-movie-spin\roulette.db`, Settings shows "No TMDB token saved yet." — first-run experience verified.
+  - Screenshot flow ✅: banish-skip → wildcard → mystery draw captured cropped to the app window for the README.
+- **Commit/Push:** branch `sprint/8-release-v1`, `chore(release): v1.0.0 — final audit, custom icon, release packaging` → pushed, fast-forwarded `main`, tagged `v1.0.0`; GitHub Release `v1.0.0` published with portable exe, NSIS setup, and SHA-256 sums.
+- **Decisions/Notes/Follow-ups:** Release is **unsigned** (SmartScreen "More info → Run anyway" expected; hashes published) — code-signing remains a backlog decision in `07-packaging-and-releases.md`. Backlog carries history reset/export, pre-warm (V3), and signing. Sprint 7 vs 8 split confirmed in hindsight: 7 hardened features; 8 verified + shipped.
+
 ## 2026-12-16 — Sprint 7: Polish & hardening (feature polish)
 - **Status:** Verified
 - **Plan/Scope:** Branch `sprint/7-polish-hardening`. **Sprint 7 vs 8 clarification (maintainer asked):** Sprint 7 = feature polish/hardening (below); Sprint 8 = final audit gate + icon + release packaging (verification, not new polish features). Both kept.

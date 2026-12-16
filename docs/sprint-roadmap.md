@@ -15,7 +15,7 @@ Blueprint phase mapping: **V1 (MVP)** = Sprints 1–5 + 8 release · **V2** = Sp
 | 5 | Reveal: poster/hook/trailer/providers, mulligan, history | ✅ Done (2026-12-16) |
 | 6 | Wildcard modifiers | ✅ Done (2026-12-16) |
 | 7 | Polish, accessibility, offline/error states, performance | ✅ Done (2026-12-16) |
-| 8 | V1.0 release: packaging, GitHub Release, smoke test | ⬜ Not started |
+| 8 | V1.0 release: packaging, GitHub Release, smoke test | ✅ Done (2026-12-16) — v1.0.0 |
 | — | Backlog (V2/V3 extras) | 🧊 Parked |
 
 ---
@@ -61,7 +61,7 @@ Blueprint phase mapping: **V1 (MVP)** = Sprints 1–5 + 8 release · **V2** = Sp
 - **Scope:** Animation pass (flip/tilt/burn timing, transform/opacity only), hover tilt, reduced-motion + full keyboard play + focus/ARIA polish, cache TTL/refresh behavior, offline-from-cache draws, error-copy pass, loading/empty states audit, mocked E2E full-loop test.
 - **Exit criteria:** Keyboard-only full loop verified; reduced-motion verified; cached-draw responsiveness spot-checked & logged; E2E (mock) green in CI/local. **Met 2026-12-16:** offline cache fallback + 30-day reveal TTL implemented/tested (49 Rust tests incl. full mocked loop draw→reveal→watched→redraw-excludes); focus lands on first wildcard card, first mystery card, and reveal title (UIA-verified live); reduced-motion neutralizes deal delays; warm launch ≈0.5 s to window (3.7 s cold first-run), network draw ≈1.9 s, reveal ≈0.8 s (live measurements). Sprint 8's separate final audit gate (verification + icon + release) follows — not a second feature-polish pass.
 
-## Sprint 8 — V1.0 release (+ final polish pass & audit)
+## Sprint 8 — V1.0 release (+ final polish pass & audit) ✅
 - **Goal:** One-click `.exe` in users' hands.
 - **Scope:** **Final polish pass + audit first** (maintainer-requested gate, 2026-12-16): full-code audit (dead code, TODOs, `unwrap`/error paths), dependency audit (`cargo audit`/`npm audit`, lockfile freshness), security re-check (token handling, CSP/capabilities, no secrets in history), accessibility + performance pass (keyboard-only loop, reduced motion, cold-launch/cache timings), docs audit (links, README accuracy, architecture-vs-code drift), custom app icon. Then final packaging (portable `.exe` primary; NSIS installer if clean), version bump to `1.0.0` everywhere, `CHANGELOG.md` release section, README screenshots/GIF + SmartScreen/WebView2/token notes, CI tag-triggered release build, GitHub Release `v1.0.0` with exe + SHA-256 sums.
 - **Exit criteria:** Polish/audit checklist completed and recorded in `worklog.md` (findings fixed or explicitly deferred to backlog); clean-profile smoke test (launch → token → full draw → history exclusion); release assets verified downloadable; no secrets/local data in repo or release assets.

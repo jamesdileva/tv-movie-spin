@@ -171,7 +171,7 @@ impl TmdbHttpClient {
     pub fn with_base_url(base_url: &str) -> Result<Self, TmdbError> {
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(15))
-            .user_agent("tv-movie-spin/0.1.0")
+            .user_agent("tv-movie-spin/1.0.0")
             .build()
             .map_err(|e| TmdbError::Network(e.to_string()))?;
         Ok(Self {

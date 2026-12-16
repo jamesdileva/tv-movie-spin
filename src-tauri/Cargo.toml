@@ -1,6 +1,6 @@
 [package]
 name = "tv-movie-spin"
-version = "0.1.0"
+version = "1.0.0"
 description = "15-second card-draft picker for one curated US movie/TV show"
 authors = ["jamesdileva"]
 edition = "2024"

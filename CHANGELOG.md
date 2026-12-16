@@ -5,7 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-16
+
 ### Added
+- Sprint 8: final audit gate + V1.0 release — `cargo audit` clean after a lockfile update (11 transitive advisories fixed; 3 unmaintained Linux-only D-Bus warnings remain, not shipped in the Windows binary), `npm audit` clean, docs-link/dead-code/security scans clean; custom app icon; version 1.0.0; portable `.exe` + NSIS setup published on GitHub Releases with SHA-256 sums.
 - Sprint 7: polish & hardening — offline cache fallback draws (same gates/floors/history rules from local SQLite, `from_cache` badge in UI), 30-day reveal TTL refresh, focus management across wildcard/mystery/reveal steps, reduced-motion deal-delay fix, hover lift on mystery cards, mocked full-loop E2E test (draw→reveal→watched→redraw-excludes).
 - Sprint 6: Step-2 wildcards — deal 2 format-compatible modifier cards, play 0–1 (Critics' Darling 8.0+, Easy Binge TV 1–3 seasons, Tight Pacing ≤115 min, Crowd Pleaser 5,000+ votes). Backend `modifier` on the draw request re-validates and applies floors/detail filters (fallback still only relaxes the vote floor); incompatible modifiers are never dealt (Easy Binge excluded for Movies, Tight Pacing for TV).
 - Sprint 5: flip & commit — 3D card flip into a reveal panel (disk-cached poster, title/meta, 2-sentence hook, US subscription provider badges, YouTube trailer opened via host-validated Rust opener command); pure flip/mulligan/commit state machine (`src/state/reveal.ts`) with exactly one mulligan per draw; Watch/Save/Veto persisted to `user_history` (watched/vetoed excluded from future draws). Backend: `watch_providers`/`trailer_url` TMDB client methods, DB-first reveal service with poster cache + best-effort enrichment. Layout fix: stage scrolls safely when content exceeds the window height.
@@ -15,8 +18,3 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 - Sprint 1: Tauri v2 + Vite vanilla-TS scaffold — single-window app shell (top-bar placeholders for format/era/runtime, Settings modal stub with disabled TMDB token input, TMDB attribution footer), Rust `app_info` bridge command, strict CSP, least-privilege Tauri capability (`core:default` only; no opener/shell plugin). `npm run tauri build` produces a portable `.exe` (~4.1 MiB) and NSIS setup `.exe` (~1.3 MiB). Tooling wired: ESLint, Prettier (code files), Vitest, `cargo fmt`/`clippy -D warnings`; `npm audit` clean (Vitest upgraded past dev-only advisories). CI `build-exe` job now runs the full Windows gate on `main`/`sprint/**`/tags `v*`.
 - Sprint 0: architecture suite (`docs/architecture/01`–`08`), ADRs, sprint roadmap, `AGENTS.md` sprint workflow, `README.md`, `worklog.md`, MIT `LICENSE`, `SECURITY.md`, `.gitignore`, `.env.example`, GitHub Actions CI skeleton. No app code yet — scaffold is Sprint 1.
 
-<!-- Release sprints add entries like:
-## [1.0.0] - YYYY-MM-DD
-### Added
-- ...
--->

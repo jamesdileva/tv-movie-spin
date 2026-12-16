@@ -6,7 +6,12 @@ Stop scrolling streaming catalogues for 30 minutes. Play a 15-second card hand a
 
 A single, standalone, locally run Windows `.exe` — no browser tabs, no cloud accounts, no background services, no telemetry.
 
-![Status](https://img.shields.io/badge/status-Sprint%201%20done%3A%20scaffold%20builds%20.exe-blue)
+![Status](https://img.shields.io/badge/status-v1.0.0%20released-brightgreen)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20.exe-lightgrey)
+
+![TV Movie Spin mystery draw](docs/images/mystery-draw.png)
+
+*Three face-down mystery cards — clues only, no spoilers. Flip one to commit.*
 
 ## How it works (the 15-second loop)
 
@@ -56,7 +61,7 @@ This app never ships with a developer's personal API key. A Settings modal asks 
 
 ## Development
 
-> Sprint 1 scaffold is in: single-window shell (top bar, attribution footer, Settings stub). Game loop lands Sprints 3–5.
+> V1.0 is complete: full loop (banish → wildcard → mystery draw → flip & commit) in a single window. See `docs/sprint-roadmap.md` for the sprint history and backlog.
 
 ```powershell
 npm install          # frontend deps (lockfile committed: use `npm ci` for exact repro)
@@ -71,7 +76,7 @@ cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
-Verified Sprint 1 (2026-12-16): portable `tv-movie-spin.exe` ≈ 4.1 MiB and NSIS setup ≈ 1.3 MiB build cleanly; the portable exe launches from an arbitrary folder (WebView2 present on the dev machine, `158.x`); CI runs the full gate above on Windows. See `worklog.md`.
+Verified for V1.0 (2026-12-16): portable `tv-movie-spin.exe` ≈ 8.7 MiB and NSIS setup ≈ 3.2 MiB; the portable exe launches from an arbitrary folder, creates its database under `%LocalAppData%\tv-movie-spin\` on first run (clean-profile tested), and needs the WebView2 runtime (preinstalled on Windows 11; the NSIS installer can bootstrap it). Full gate (ESLint/typecheck/Vitest, `cargo fmt`/`clippy -D warnings`/`cargo test`, `npm audit` + `cargo audit`) runs in CI on Windows. See `worklog.md`.
 
 ## Project docs
 

@@ -5,7 +5,7 @@ export interface AppInfo {
   version: string;
 }
 
-const FALLBACK_APP_INFO: AppInfo = { name: "TV Movie Spin", version: "0.1.0" };
+const FALLBACK_APP_INFO: AppInfo = { name: "TV Movie Spin", version: "1.0.0" };
 
 /**
  * Typed bridge over Tauri `invoke()` (doc 02: frontend never calls TMDB or
