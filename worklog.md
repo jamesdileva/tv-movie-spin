@@ -16,6 +16,19 @@ Format:
 
 ---
 
+## 2026-12-16 — Sprint 6: Wildcard modifiers (Step 2)
+- **Status:** Verified
+- **Plan/Scope:** Branch `sprint/6-wildcards`. Insert Step 2 between banish and mystery draw: deal 2 format-compatible wildcards, play 0–1. Modifiers: Critics' Darling (quality floor 8.0), Easy Binge (TV seasons 1–3, unknown rejected), Tight Pacing (movie runtime ≤115, stacks with top-bar <120 cap), Crowd Pleaser (vote floor 5000; fallback relaxation still only halves the vote floor, quality floor never relaxes). Backend `modifier` on the draw request, validated at the boundary; frontend pure wildcard module mirrors compatibility. Live-verify by playing the dealt wildcard and checking drawn clues obey it.
+- **Implemented:**
+  - Backend (`draw.rs`): `Modifier` enum + frontend parsing/validation; Critics/Crowd reshape discover floors via `apply_to_params` (relaxation halves vote floor only, quality never relaxes); Easy Binge/Tight Pacing enforced in candidate evaluation alongside the top-bar runtime cap (unknown seasons/runtime rejected under their modifiers); threaded through collect/run/evaluate. Draw-test `FakeClient` now applies param floors like TMDB so tests exercise real filtering.
+  - Frontend: `src/state/wildcards.ts` (compatibility pools, Fisher–Yates deal, `togglePlayed` switch/unplay) + Step-2 section dealt after banish confirm/skip (cards show label/blurb/Tap-to-play→Played, focus-preserving in-place toggle, "Draw mystery cards" proceeds with 0–1 played); bridge `DrawRequest.modifier`.
+- **Tested/Verified:**
+  - Rust: `cargo test` ✅ **44 passed** — per-modifier draws (Critics 8.0+ only incl. fallback staying ≥8.0 with `expanded_pool`, Crowd 5000+ only excluding 4999, Easy Binge seasons {2,5,1,12,3}→{2,1,3}, Tight Pacing 116/130 out, 115 in), params/floor unit tests, unknown modifier rejected; clippy/fmt ✅.
+  - Frontend: format/lint/typecheck ✅, Vitest **34 passed** — compatibility (Easy Binge ∉ Movies pool, Tight Pacing ∉ TV pool, any-seed deals), deal integrity, toggle play/switch/unplay.
+  - `npm run tauri build` ✅. **Live spot-check (UI Automation + screenshots):** Movies format dealt Critics' Darling + Tight Pacing only (no Easy Binge); played Critics' Darling with Sci-Fi/Action banished → drawn movies rated 8.3/8.6/8.0 (all ≥8.0) with no banished genres — banish+wildcard combined filtering works live.
+- **Commit/Push:** branch `sprint/6-wildcards`, `feat(sprint-6): wildcard modifiers Step 2 (deal 2, play 0-1)` → pushed; solo fast-forward `main` per `AGENTS.md`.
+- **Decisions/Notes/Follow-ups:** Step numbering is now 1 Banish → 2 Wildcard → 3 Mystery (matches blueprint). Next: Sprint 7 — polish, accessibility, performance, offline/error audit, mocked E2E loop test.
+
 ## 2026-12-16 — Sprint 5: Flip & commit (reveal, mulligan, history actions)
 - **Status:** Verified
 - **Plan/Scope:** Branch `sprint/5-reveal-commit`. Complete the loop: flip a mystery card → reveal poster (Rust-downloaded + disk-cached, data-URL to webview), title, 2-sentence hook, YouTube trailer (opened externally via a host-validated Rust opener command — no shell, JS opener API unused), US `flatrate` provider badges. **1 Mulligan** per draw (first pick becomes unchoosable, flip a second, then lock). **Watch/Save/Veto** recorded via `record_history` command into `user_history` (watched/vetoed already excluded by the draw service). Live-verified through the built app's UI with the maintainer's saved token (token file never read).

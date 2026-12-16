@@ -58,6 +58,60 @@ impl RuntimeCap {
     }
 }
 
+/// Optional wildcard modifier played at Step 2 (doc 05). At most one
+/// per draw; format-compatibility is enforced by the frontend deal,
+/// and the values are re-validated here at the command boundary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Modifier {
+    CriticsDarling,
+    EasyBinge,
+    TightPacing,
+    CrowdPleaser,
+}
+
+pub const CRITICS_MIN_RATING: f64 = 8.0;
+pub const CROWD_PLEASER_MIN_VOTES: i32 = 5000;
+pub const TIGHT_PACING_MAX_MINUTES: i32 = 115;
+pub const EASY_BINGE_MAX_SEASONS: i32 = 3;
+
+impl Modifier {
+    pub fn from_frontend(s: Option<&str>) -> Result<Option<Self>, String> {
+        match s {
+            None => Ok(None),
+            Some("critics-darling") => Ok(Some(Modifier::CriticsDarling)),
+            Some("easy-binge") => Ok(Some(Modifier::EasyBinge)),
+            Some("tight-pacing") => Ok(Some(Modifier::TightPacing)),
+            Some("crowd-pleaser") => Ok(Some(Modifier::CrowdPleaser)),
+            Some(other) => Err(format!("Unknown wildcard modifier: {other}")),
+        }
+    }
+
+    /// Floor-style modifiers reshape the discover params. The fallback
+    /// relaxation (halving the vote floor) still applies on top, and
+    /// the quality floor is never relaxed (doc 04).
+    fn apply_to_params(self, mut params: DiscoverParams) -> DiscoverParams {
+        match self {
+            Modifier::CriticsDarling => params.vote_average_min = CRITICS_MIN_RATING,
+            Modifier::CrowdPleaser => params.vote_count_min = CROWD_PLEASER_MIN_VOTES,
+            Modifier::EasyBinge | Modifier::TightPacing => {}
+        }
+        params
+    }
+
+    /// Detail-checked modifiers (seasons / runtime caps).
+    fn allows(self, media_type: MediaType, details: &TmdbDetails) -> bool {
+        match (self, media_type) {
+            (Modifier::TightPacing, MediaType::Movie) => {
+                matches!(details.runtime, Some(r) if r <= TIGHT_PACING_MAX_MINUTES)
+            }
+            (Modifier::EasyBinge, MediaType::Tv) => {
+                matches!(details.number_of_seasons, Some(s) if (1..=EASY_BINGE_MAX_SEASONS).contains(&s))
+            }
+            _ => true,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DrawRequest {
     pub format: String,
@@ -66,6 +120,8 @@ pub struct DrawRequest {
     pub without_genres: Vec<i32>,
     #[serde(default)]
     pub runtime_cap: Option<String>,
+    #[serde(default)]
+    pub modifier: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -87,21 +143,25 @@ struct AcceptedTitle {
     details: TmdbDetails,
 }
 
-/// Fetch details and apply the runtime cap. Details failure yields
-/// default (empty) details: accepted unless the cap needs a known
-/// movie runtime, in which case an unknown runtime is rejected.
+/// Fetch details and apply the runtime cap + detail-checked modifier.
+/// Details failure yields default (empty) details: accepted unless a
+/// cap/modifier needs a known value, in which case it is rejected.
 async fn evaluate_candidate(
     client: &dyn TmdbClient,
     token: &str,
     media_type: MediaType,
     raw: TmdbTitle,
     cap: RuntimeCap,
+    modifier: Option<Modifier>,
 ) -> Option<AcceptedTitle> {
     let details = client
         .details(token, media_type, raw.id)
         .await
         .unwrap_or_default();
-    if cap.allows(media_type, &details) {
+    let modifier_ok = modifier
+        .map(|m| m.allows(media_type, &details))
+        .unwrap_or(true);
+    if cap.allows(media_type, &details) && modifier_ok {
         Some(AcceptedTitle {
             title: raw,
             details,
@@ -171,6 +231,7 @@ async fn run_pass(
     media_type: MediaType,
     base: &DiscoverParams,
     runtime_cap: RuntimeCap,
+    modifier: Option<Modifier>,
     excluded: &HashSet<i64>,
     seen: &mut HashSet<i64>,
     accepted: &mut Vec<AcceptedTitle>,
@@ -182,7 +243,9 @@ async fn run_pass(
         if accepted.len() >= target {
             break;
         }
-        if let Some(acc) = evaluate_candidate(client, token, media_type, raw, runtime_cap).await {
+        if let Some(acc) =
+            evaluate_candidate(client, token, media_type, raw, runtime_cap, modifier).await
+        {
             accepted.push(acc);
         }
     }
@@ -201,9 +264,14 @@ async fn collect_pool(
     without_genres: &[i32],
     excluded: &HashSet<i64>,
     runtime_cap: RuntimeCap,
+    modifier: Option<Modifier>,
     target: usize,
 ) -> Result<(Vec<AcceptedTitle>, bool), String> {
     let base = DiscoverParams::new(media_type, era, without_genres.to_vec());
+    let base = match modifier {
+        Some(m) => m.apply_to_params(base),
+        None => base,
+    };
     let mut seen: HashSet<i64> = HashSet::new();
     let mut accepted: Vec<AcceptedTitle> = Vec::new();
 
@@ -213,6 +281,7 @@ async fn collect_pool(
         media_type,
         &base,
         runtime_cap,
+        modifier,
         excluded,
         &mut seen,
         &mut accepted,
@@ -225,13 +294,14 @@ async fn collect_pool(
     }
 
     // Single silent fallback pass: halve the vote-count floor (doc 04).
-    // Runtime-rejected titles stay in `seen` (their runtime won't change).
+    // Runtime/season-rejected titles stay in `seen` (details won't change).
     run_pass(
         client,
         token,
         media_type,
         &base.relaxed(),
         runtime_cap,
+        modifier,
         excluded,
         &mut seen,
         &mut accepted,
@@ -288,6 +358,7 @@ pub async fn draw_titles(
     let format = DrawFormat::from_frontend(&request.format)?;
     let era = Era::from_frontend(&request.era)?;
     let runtime_cap = RuntimeCap::from_frontend(request.runtime_cap.as_deref())?;
+    let modifier = Modifier::from_frontend(request.modifier.as_deref())?;
     const TARGET: usize = 3;
 
     let expanded_pool: bool;
@@ -306,6 +377,7 @@ pub async fn draw_titles(
                 &without,
                 &excluded,
                 runtime_cap,
+                modifier,
                 TARGET,
             )
             .await
@@ -393,10 +465,18 @@ mod tests {
             _token: &str,
             params: &DiscoverParams,
         ) -> Result<DiscoverResponse, TmdbError> {
-            self.pages
+            // Faithfully apply the param floors like TMDB would, so
+            // modifier tests exercise real filtering, not just keys.
+            let mut resp = self
+                .pages
                 .get(&(params.media_type, params.page, params.vote_count_min))
                 .cloned()
-                .ok_or(TmdbError::Http(404))
+                .ok_or(TmdbError::Http(404))?;
+            resp.results.retain(|t| {
+                t.vote_average >= params.vote_average_min
+                    && t.vote_count >= i64::from(params.vote_count_min)
+            });
+            Ok(resp)
         }
 
         async fn details(
@@ -432,17 +512,33 @@ mod tests {
     }
 
     fn title(id: i64) -> TmdbTitle {
+        title_full(id, 8.0, 5000)
+    }
+
+    fn title_full(id: i64, vote_average: f64, vote_count: i64) -> TmdbTitle {
         TmdbTitle {
             id,
             title: Some(format!("Fake {id}")),
             name: None,
             release_date: Some("2015-05-01".into()),
             first_air_date: None,
-            vote_average: 8.0,
-            vote_count: 5000,
+            vote_average,
+            vote_count,
             genre_ids: vec![28],
             overview: Some("Fake overview.".into()),
             poster_path: None,
+        }
+    }
+
+    fn response_full(items: &[(i64, f64, i64)], total_pages: u32) -> DiscoverResponse {
+        DiscoverResponse {
+            page: 1,
+            total_pages,
+            total_results: items.len() as u32,
+            results: items
+                .iter()
+                .map(|&(id, rating, votes)| title_full(id, rating, votes))
+                .collect(),
         }
     }
 
@@ -461,12 +557,20 @@ mod tests {
             era: "All".to_string(),
             without_genres: vec![],
             runtime_cap: Some("any".to_string()),
+            modifier: None,
         }
     }
 
     fn request_with_runtime(format: &str, runtime_cap: &str) -> DrawRequest {
         DrawRequest {
             runtime_cap: Some(runtime_cap.to_string()),
+            ..request(format)
+        }
+    }
+
+    fn request_with_modifier(format: &str, modifier: &str) -> DrawRequest {
+        DrawRequest {
+            modifier: Some(modifier.to_string()),
             ..request(format)
         }
     }
@@ -637,6 +741,168 @@ mod tests {
         let ids: HashSet<i64> = out.titles.iter().map(|t| t.tmdb_id).collect();
         assert_eq!(ids, HashSet::from([71, 72, 73]));
         assert!(!out.expanded_pool);
+    }
+
+    #[test]
+    fn modifier_params_raise_the_right_floors() {
+        use crate::tmdb::query::DiscoverParams;
+        let base = DiscoverParams::new(MediaType::Movie, Era::All, vec![]);
+        let critics = Modifier::CriticsDarling.apply_to_params(base.clone());
+        assert_eq!(critics.vote_average_min, 8.0);
+        assert_eq!(critics.vote_count_min, 1500);
+        // Relaxation halves votes only, never the critics quality floor.
+        assert_eq!(critics.relaxed().vote_average_min, 8.0);
+
+        let crowd = Modifier::CrowdPleaser.apply_to_params(base);
+        assert_eq!(crowd.vote_count_min, 5000);
+        assert_eq!(crowd.relaxed().vote_count_min, 2500);
+
+        assert_eq!(
+            Modifier::from_frontend(Some("easy-binge")).unwrap(),
+            Some(Modifier::EasyBinge)
+        );
+        assert_eq!(Modifier::from_frontend(None).unwrap(), None);
+        assert!(Modifier::from_frontend(Some("nope")).is_err());
+    }
+
+    #[tokio::test]
+    async fn critics_darling_only_deals_8_plus() {
+        let (_dir, db) = open_temp();
+        let mut fake = FakeClient::default();
+        let page = response_full(
+            &[
+                (81, 7.5, 5000),
+                (82, 8.2, 5000),
+                (83, 8.6, 5000),
+                (84, 7.9, 5000),
+            ],
+            1,
+        );
+        fake.pages.insert((MediaType::Movie, 1, 1500), page.clone());
+        fake.pages.insert((MediaType::Movie, 1, 750), page);
+
+        let out = draw_titles(
+            &fake,
+            "tok",
+            &db,
+            &request_with_modifier("movie", "critics-darling"),
+        )
+        .await
+        .expect("draw");
+        assert!(out.titles.iter().all(|t| t.vote_average >= 8.0));
+        let ids: HashSet<i64> = out.titles.iter().map(|t| t.tmdb_id).collect();
+        assert_eq!(ids, HashSet::from([82, 83]));
+        assert!(out.expanded_pool, "under 3 at 8.0+ must trigger fallback");
+    }
+
+    #[tokio::test]
+    async fn crowd_pleaser_only_deals_5000_plus_votes() {
+        let (_dir, db) = open_temp();
+        let mut fake = FakeClient::default();
+        fake.pages.insert(
+            (MediaType::Movie, 1, 5000),
+            response_full(
+                &[
+                    (91, 8.0, 6000),
+                    (92, 8.0, 5200),
+                    (93, 8.0, 4999),
+                    (94, 8.0, 8000),
+                ],
+                1,
+            ),
+        );
+
+        let out = draw_titles(
+            &fake,
+            "tok",
+            &db,
+            &request_with_modifier("movie", "crowd-pleaser"),
+        )
+        .await
+        .expect("draw");
+        let ids: HashSet<i64> = out.titles.iter().map(|t| t.tmdb_id).collect();
+        assert_eq!(ids, HashSet::from([91, 92, 94]));
+        assert!(!out.expanded_pool);
+    }
+
+    #[tokio::test]
+    async fn easy_binge_only_deals_short_tv() {
+        let (_dir, db) = open_temp();
+        let mut fake = FakeClient::default();
+        fake.pages.insert(
+            (MediaType::Tv, 1, 500),
+            response(&[101, 102, 103, 104, 105], 1),
+        );
+        for (id, seasons) in [(101, 2), (102, 5), (103, 1), (104, 12), (105, 3)] {
+            fake.details.insert(
+                (MediaType::Tv, id),
+                TmdbDetails {
+                    number_of_seasons: Some(seasons),
+                    ..Default::default()
+                },
+            );
+        }
+
+        let out = draw_titles(
+            &fake,
+            "tok",
+            &db,
+            &request_with_modifier("tv", "easy-binge"),
+        )
+        .await
+        .expect("draw");
+        let ids: HashSet<i64> = out.titles.iter().map(|t| t.tmdb_id).collect();
+        assert_eq!(ids, HashSet::from([101, 103, 105]));
+        assert!(
+            out.titles
+                .iter()
+                .all(|t| t.number_of_seasons.is_some_and(|s| (1..=3).contains(&s)))
+        );
+    }
+
+    #[tokio::test]
+    async fn tight_pacing_caps_movies_at_115_inclusive() {
+        let (_dir, db) = open_temp();
+        let mut fake = FakeClient::default();
+        fake.pages.insert(
+            (MediaType::Movie, 1, 1500),
+            response(&[111, 112, 113, 114, 115], 1),
+        );
+        for (id, mins) in [(111, 100), (112, 116), (113, 115), (114, 130), (115, 90)] {
+            fake.details.insert(
+                (MediaType::Movie, id),
+                TmdbDetails {
+                    runtime: Some(mins),
+                    ..Default::default()
+                },
+            );
+        }
+
+        let out = draw_titles(
+            &fake,
+            "tok",
+            &db,
+            &request_with_modifier("movie", "tight-pacing"),
+        )
+        .await
+        .expect("draw");
+        let ids: HashSet<i64> = out.titles.iter().map(|t| t.tmdb_id).collect();
+        assert_eq!(ids, HashSet::from([111, 113, 115]));
+        assert!(
+            out.titles
+                .iter()
+                .all(|t| t.runtime_minutes.is_some_and(|r| r <= 115))
+        );
+    }
+
+    #[tokio::test]
+    async fn unknown_modifier_is_rejected() {
+        let (_dir, db) = open_temp();
+        let fake = FakeClient::default();
+        let err = draw_titles(&fake, "tok", &db, &request_with_modifier("movie", "bogus"))
+            .await
+            .unwrap_err();
+        assert!(err.contains("Unknown wildcard modifier"), "got: {err}");
     }
 
     #[test]

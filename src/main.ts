@@ -20,6 +20,12 @@ import {
 } from "./state/genres";
 import { formatClueLines, genreNamesForClue } from "./state/mystery";
 import {
+  dealWildcards,
+  togglePlayed,
+  type ModifierId,
+  type WildcardDef,
+} from "./state/wildcards";
+import {
   canFlipCard,
   canMulligan,
   chooseFlip,
@@ -107,6 +113,10 @@ function wireGameLoop(): void {
   const confirmBtn = mustQuery<HTMLButtonElement>("#banish-confirm");
   const skipBtn = mustQuery<HTMLButtonElement>("#banish-skip");
   const banishSection = mustQuery<HTMLElement>("#banish-step");
+  const wildcardSection = mustQuery<HTMLElement>("#wildcard-step");
+  const wildcardHand = mustQuery<HTMLElement>("#wildcard-hand");
+  const wildcardStatus = mustQuery<HTMLElement>("#wildcard-status");
+  const wildcardConfirm = mustQuery<HTMLButtonElement>("#wildcard-confirm");
   const mysterySection = mustQuery<HTMLElement>("#mystery-step");
   const mysteryHand = mustQuery<HTMLElement>("#mystery-hand");
   const mysteryStatus = mustQuery<HTMLElement>("#mystery-status");
@@ -130,6 +140,8 @@ function wireGameLoop(): void {
   const mulliganBtn = mustQuery<HTMLButtonElement>("#action-mulligan");
 
   let selected = new Set<string>();
+  let pendingBanished = new Set<string>();
+  let playedModifier: ModifierId | null = null;
   let flipState: FlipState = createFlipState();
   let currentReveal: RevealOutcome | null = null;
   let cardEls = new Map<
@@ -189,13 +201,75 @@ function wireGameLoop(): void {
 
   function startBanishStep(): void {
     selected = new Set<string>();
+    pendingBanished = new Set<string>();
+    playedModifier = null;
     flipState = createFlipState();
     currentReveal = null;
     revealPanel.hidden = true;
     buildHand(dealBanishHand(readFormat()));
     refreshSelectionUi();
+    wildcardSection.hidden = true;
     mysterySection.hidden = true;
     banishSection.hidden = false;
+  }
+
+  function updateWildcardUi(): void {
+    const def = [
+      ...wildcardHand.querySelectorAll<HTMLButtonElement>(".wildcard-card"),
+    ];
+    for (const btn of def) {
+      const played = btn.dataset.modifierId === playedModifier;
+      btn.classList.toggle("played", played);
+      btn.setAttribute("aria-pressed", String(played));
+      const stateEl = btn.querySelector<HTMLElement>(".wildcard-state");
+      if (stateEl) stateEl.textContent = played ? "Played" : "Tap to play";
+    }
+    if (playedModifier) {
+      const label =
+        wildcardHand
+          .querySelector<HTMLButtonElement>(".wildcard-card.played")
+          ?.querySelector(".wildcard-label")?.textContent ?? playedModifier;
+      wildcardStatus.textContent = `Played: ${label} — tap it again to unplay.`;
+    } else {
+      wildcardStatus.textContent = "Deal 2, play 0–1. Tap a card to play it.";
+    }
+  }
+
+  function enterWildcardStep(banished: ReadonlySet<string>): void {
+    pendingBanished = new Set(banished);
+    playedModifier = null;
+    banishSection.hidden = true;
+    mysterySection.hidden = true;
+    wildcardSection.hidden = false;
+
+    const hand: WildcardDef[] = dealWildcards(readFormat());
+    wildcardHand.replaceChildren();
+    for (const card of hand) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "wildcard-card";
+      btn.dataset.modifierId = card.id;
+      btn.setAttribute("aria-pressed", "false");
+      btn.setAttribute("aria-label", `${card.label}: ${card.blurb}`);
+
+      const label = document.createElement("span");
+      label.className = "wildcard-label";
+      label.textContent = card.label;
+      const blurb = document.createElement("span");
+      blurb.className = "wildcard-blurb";
+      blurb.textContent = card.blurb;
+      const state = document.createElement("span");
+      state.className = "wildcard-state";
+      state.textContent = "Tap to play";
+      btn.append(label, blurb, state);
+
+      btn.addEventListener("click", () => {
+        playedModifier = togglePlayed(playedModifier, card.id);
+        updateWildcardUi();
+      });
+      wildcardHand.appendChild(btn);
+    }
+    updateWildcardUi();
   }
 
   function refreshCardButtons(): void {
@@ -384,9 +458,13 @@ function wireGameLoop(): void {
     refreshCardButtons();
   }
 
-  async function confirmDraw(banished: ReadonlySet<string>): Promise<void> {
+  async function confirmDraw(
+    banished: ReadonlySet<string>,
+    modifier: ModifierId | null,
+  ): Promise<void> {
     const format = readFormat();
     banishSection.hidden = true;
+    wildcardSection.hidden = true;
     mysterySection.hidden = false;
     mysteryHand.replaceChildren();
     mysteryError.textContent = "";
@@ -400,6 +478,7 @@ function wireGameLoop(): void {
         without_genres: genreIdsForBanished(format, banished),
         runtime_cap:
           format === "tv" ? "any" : (runtimeSelect.value as "any" | "under2h"),
+        modifier,
       });
       mysteryExpanded.hidden = !outcome.expanded_pool;
       renderMysteryCards(outcome.cards);
@@ -437,10 +516,13 @@ function wireGameLoop(): void {
   });
 
   confirmBtn.addEventListener("click", () => {
-    void confirmDraw(new Set(selected));
+    enterWildcardStep(new Set(selected));
   });
   skipBtn.addEventListener("click", () => {
-    void confirmDraw(new Set<string>());
+    enterWildcardStep(new Set<string>());
+  });
+  wildcardConfirm.addEventListener("click", () => {
+    void confirmDraw(new Set(pendingBanished), playedModifier);
   });
   restartBtn.addEventListener("click", () => {
     startBanishStep();

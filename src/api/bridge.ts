@@ -42,11 +42,15 @@ export async function setTmdbToken(token: string): Promise<TokenStatus> {
   return invoke<TokenStatus>("set_tmdb_token", { token });
 }
 
+export type ModifierId =
+  "critics-darling" | "easy-binge" | "tight-pacing" | "crowd-pleaser";
+
 export interface DrawRequest {
   format: "movie" | "tv" | "both";
   era: string;
   without_genres: number[];
   runtime_cap: "any" | "under2h";
+  modifier: ModifierId | null;
 }
 
 /**

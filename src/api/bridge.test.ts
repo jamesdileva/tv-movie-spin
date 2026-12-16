@@ -87,6 +87,7 @@ describe("drawMystery", () => {
       era: "2010s",
       without_genres: [27],
       runtime_cap: "any" as const,
+      modifier: "critics-darling" as const,
     };
     await expect(drawMystery(request)).resolves.toEqual(outcome);
     expect(mockInvoke).toHaveBeenCalledWith("draw_mystery", { request });

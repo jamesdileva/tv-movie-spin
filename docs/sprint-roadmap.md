@@ -13,7 +13,7 @@ Blueprint phase mapping: **V1 (MVP)** = Sprints 1–5 + 8 release · **V2** = Sp
 | 3 | Core loop UI: controls + Banish hand | ✅ Done (2026-12-16) |
 | 4 | Mystery draw (3 clue cards) + fallback relaxation | ✅ Done (2026-12-16) |
 | 5 | Reveal: poster/hook/trailer/providers, mulligan, history | ✅ Done (2026-12-16) |
-| 6 | Wildcard modifiers | ⬜ Not started |
+| 6 | Wildcard modifiers | ✅ Done (2026-12-16) |
 | 7 | Polish, accessibility, offline/error states, performance | ⬜ Not started |
 | 8 | V1.0 release: packaging, GitHub Release, smoke test | ⬜ Not started |
 | — | Backlog (V2/V3 extras) | 🧊 Parked |
@@ -51,10 +51,10 @@ Blueprint phase mapping: **V1 (MVP)** = Sprints 1–5 + 8 release · **V2** = Sp
 - **Scope:** Flip reveal (poster via local cache, title, 2-sentence hook, YouTube trailer link, US `flatrate` provider badges); **1 Mulligan** rule (only when first pick already seen); Watched/Veto/Save actions persisted to `user_history` and enforced in subsequent draws; poster placeholder/offline fallbacks.
 - **Exit criteria:** End-to-end loop on the built `.exe`: draw → flip → providers correct vs TMDB → mark watched → confirm it never re-deals; mulligan spends exactly once; fixtures cover no-providers + seen-title cases. **Met live 2026-12-16** (maintainer's token, UI-only): flip → poster (disk-cached) + 2-sentence hook + US provider badges (HBO Max / Paramount+ channels / Prime Video etc.) + YouTube trailer opens externally; Mulligan spent exactly once (first card dead, button gone, second flip commits); Watch recorded `watched` and Save recorded `saved` in SQLite (verified externally), watched titles excluded by the draw service (unit-proven). Fixtures cover US-flatrate, rent/buy-only (no badges), and trailer-over-teaser/Vimeo selection.
 
-## Sprint 6 — Wildcard modifiers (V2)
+## Sprint 6 — Wildcard modifiers (V2) ✅
 - **Goal:** Deal 2, play 0–1 modifiers that reshape the pool.
 - **Scope:** *Critics' Darling* (8.0+), *Easy Binge* TV ≤ 3 seasons, *Tight Pacing* ≤ 115 min, *Crowd Pleaser* 5,000+ votes; format-compatibility filtering of dealt cards; UI deal/play affordances.
-- **Exit criteria:** Each modifier demonstrably changes the draw (assert via cached candidate sets in tests + manual spot-check); incompatible modifiers never dealt; combined with banishes still yields graceful fallback.
+- **Exit criteria:** Each modifier demonstrably changes the draw (assert via cached candidate sets in tests + manual spot-check); incompatible modifiers never dealt; combined with banishes still yields graceful fallback. **Met 2026-12-16:** 44 Rust tests incl. per-modifier draw filtering (8.0+ only, 5000+ votes only, seasons 1–3 only, ≤115 min incl. boundary) + unknown-modifier rejection; 34 frontend tests incl. compatibility pools; live spot-check: Movies format dealt Critics' Darling + Tight Pacing (no Easy Binge), played Critics' Darling with Sci-Fi/Action banished → all 3 drawn movies ≥8.0 (8.3/8.6/8.0) with no banished genres.
 
 ## Sprint 7 — Polish, accessibility, performance (V2)
 - **Goal:** 60 fps feel + finish-line robustness.

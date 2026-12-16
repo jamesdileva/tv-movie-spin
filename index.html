@@ -94,7 +94,30 @@
               class="primary-button"
               disabled
             >
-              Draw from remaining pool
+              Continue to wildcards
+            </button>
+          </div>
+        </section>
+
+        <section
+          id="wildcard-step"
+          class="wildcard-step"
+          hidden
+          aria-labelledby="wildcard-title"
+        >
+          <h2 id="wildcard-title">Step 2 · Wildcard (optional)</h2>
+          <p id="wildcard-status" class="wildcard-status" aria-live="polite">
+            Deal 2, play 0–1.
+          </p>
+          <div
+            id="wildcard-hand"
+            class="wildcard-hand"
+            role="group"
+            aria-label="Wildcard cards"
+          ></div>
+          <div class="banish-actions">
+            <button type="button" id="wildcard-confirm" class="primary-button">
+              Draw mystery cards
             </button>
           </div>
         </section>
@@ -176,7 +199,7 @@
         </section>
 
         <p class="sprint-note">
-          Sprint 5 — flip &amp; commit.
+          Sprint 6 — wildcards.
           <span data-app-version>v0.1.0</span>
         </p>
       </main>

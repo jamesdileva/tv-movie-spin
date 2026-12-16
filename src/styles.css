@@ -128,6 +128,7 @@ input:focus-visible {
 }
 
 .banish-step h2,
+.wildcard-step h2,
 .mystery-step h2 {
   margin: 0 0 0.5rem;
   font-size: 1.5rem;
@@ -219,6 +220,62 @@ input:focus-visible {
 
 .ghost-button:hover {
   border-color: var(--accent);
+}
+
+.wildcard-status {
+  margin: 0 0 1rem;
+  color: var(--muted);
+}
+
+.wildcard-hand {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: center;
+}
+
+.wildcard-card {
+  width: 190px;
+  min-height: 140px;
+  border-radius: 12px;
+  border: 1px solid var(--panel-border);
+  background: linear-gradient(160deg, #2a2438 0%, #1a1c21 75%);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 1rem 0.85rem;
+  cursor: pointer;
+  animation: deal-in 320ms ease both;
+}
+
+.wildcard-card:hover {
+  border-color: var(--accent);
+}
+
+.wildcard-card .wildcard-label {
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.wildcard-card .wildcard-blurb {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.wildcard-card .wildcard-state {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.wildcard-card.played {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
 .mystery-step {
