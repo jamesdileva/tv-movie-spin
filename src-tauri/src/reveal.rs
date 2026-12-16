@@ -176,7 +176,9 @@ pub async fn reveal_title(
     id: i64,
 ) -> Result<RevealOutcome, String> {
     // DB-first: draws cache every dealt title. Fall back to the
-    // details endpoint (and cache the result) on a miss.
+    // details endpoint (and cache the result) on a miss. Rows older
+    // than 30 days are refreshed best-effort (Sprint 7 TTL); a
+    // failed refresh keeps the stale cached copy.
     let mut cached = match db.get_title(id, media_type)? {
         Some(t) => t,
         None => {
@@ -189,6 +191,13 @@ pub async fn reveal_title(
             t
         }
     };
+    if db.is_stale(id, media_type, 30).unwrap_or(false)
+        && let Ok(details) = client.details(token, media_type, id).await
+    {
+        let mut refreshed = display_from_details(media_type, &details);
+        refreshed.tmdb_id = id;
+        cached = refreshed;
+    }
 
     // Enrichment is best-effort: providers/trailer failures degrade to
     // empty/absent in the UI, never block the reveal itself.
@@ -386,6 +395,49 @@ mod tests {
         assert_eq!(out.release_year, Some(2022));
         assert_eq!(out.runtime_or_seasons.as_deref(), Some("2 seasons"));
         assert!(db.get_title(95396, MediaType::Tv).unwrap().is_some());
+    }
+
+    #[tokio::test]
+    async fn fresh_cache_reveal_needs_no_details_call() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db = Db::open(&dir.path().join("t.db")).expect("db");
+        db.upsert_title(&inception()).unwrap();
+        let client = FakeRevealClient {
+            fail_details: true,
+            ..Default::default()
+        };
+        let out = reveal_title(&client, "tok", &db, dir.path(), MediaType::Movie, 27205)
+            .await
+            .expect("fresh cache reveal");
+        assert_eq!(out.title, "Inception");
+    }
+
+    #[tokio::test]
+    async fn stale_cache_reveal_refreshes_from_details() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db = Db::open(&dir.path().join("t.db")).expect("db");
+        db.upsert_title(&inception()).unwrap();
+        db.set_cached_at(27205, MediaType::Movie, "2000-01-01 00:00:00")
+            .unwrap();
+        let mut client = FakeRevealClient::default();
+        client.details.insert(
+            27205,
+            TmdbDetails {
+                id: Some(27205),
+                title: Some("Inception Refreshed".into()),
+                runtime: Some(148),
+                vote_average: Some(8.4),
+                vote_count: Some(38000),
+                genre_ids: vec![28, 878],
+                overview: Some("Fresh overview here.".into()),
+                ..Default::default()
+            },
+        );
+        let out = reveal_title(&client, "tok", &db, dir.path(), MediaType::Movie, 27205)
+            .await
+            .expect("stale refresh reveal");
+        assert_eq!(out.title, "Inception Refreshed");
+        assert_eq!(out.hook.as_deref(), Some("Fresh overview here."));
     }
 
     #[tokio::test]

@@ -69,6 +69,7 @@ export interface MysteryClue {
 export interface MysteryDrawOutcome {
   cards: MysteryClue[];
   expanded_pool: boolean;
+  from_cache: boolean;
 }
 
 /** Draw up to 3 face-down mystery cards for the current selection. */

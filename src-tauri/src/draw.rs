@@ -128,6 +128,9 @@ pub struct DrawRequest {
 pub struct DrawOutcome {
     pub titles: Vec<CachedTitle>,
     pub expanded_pool: bool,
+    /// True when any pool fell back to the local SQLite cache because
+    /// TMDB was unreachable (Sprint 7 offline mode).
+    pub from_cache: bool,
 }
 
 fn shuffled_pages(cap: u32) -> Vec<u32> {
@@ -186,7 +189,7 @@ async fn gather_raw_pool(
     base: &DiscoverParams,
     excluded: &HashSet<i64>,
     seen: &mut HashSet<i64>,
-) -> Result<Vec<TmdbTitle>, String> {
+) -> Result<Vec<TmdbTitle>, crate::tmdb::TmdbError> {
     fn add_to_pool(
         pool: &mut Vec<TmdbTitle>,
         results: Vec<TmdbTitle>,
@@ -201,10 +204,7 @@ async fn gather_raw_pool(
     }
 
     let mut pool: Vec<TmdbTitle> = Vec::new();
-    let first = client
-        .discover(token, &base.clone().with_page(1))
-        .await
-        .map_err(|e| e.user_message())?;
+    let first = client.discover(token, &base.clone().with_page(1)).await?;
     let cap = first.total_pages.min(MAX_PAGES);
     add_to_pool(&mut pool, first.results, excluded, seen);
 
@@ -214,8 +214,7 @@ async fn gather_raw_pool(
         }
         let resp = client
             .discover(token, &base.clone().with_page(page))
-            .await
-            .map_err(|e| e.user_message())?;
+            .await?;
         add_to_pool(&mut pool, resp.results, excluded, seen);
     }
     Ok(pool)
@@ -236,7 +235,7 @@ async fn run_pass(
     seen: &mut HashSet<i64>,
     accepted: &mut Vec<AcceptedTitle>,
     target: usize,
-) -> Result<(), String> {
+) -> Result<(), crate::tmdb::TmdbError> {
     let mut pool = gather_raw_pool(client, token, base, excluded, seen).await?;
     pool.shuffle(&mut rand::thread_rng());
     for raw in pool {
@@ -266,7 +265,7 @@ async fn collect_pool(
     runtime_cap: RuntimeCap,
     modifier: Option<Modifier>,
     target: usize,
-) -> Result<(Vec<AcceptedTitle>, bool), String> {
+) -> Result<(Vec<AcceptedTitle>, bool), crate::tmdb::TmdbError> {
     let base = DiscoverParams::new(media_type, era, without_genres.to_vec());
     let base = match modifier {
         Some(m) => m.apply_to_params(base),
@@ -310,6 +309,154 @@ async fn collect_pool(
     .await?;
 
     Ok((accepted, true))
+}
+
+fn year_in_era(era: Era, year: Option<i32>) -> bool {
+    let (gte, lte) = era.date_range();
+    let lo = gte
+        .and_then(|d| d.split('-').next())
+        .and_then(|y| y.parse::<i32>().ok());
+    let hi = lte
+        .and_then(|d| d.split('-').next())
+        .and_then(|y| y.parse::<i32>().ok());
+    if lo.is_none() && hi.is_none() {
+        return true;
+    }
+    match year {
+        Some(y) => lo.is_none_or(|min| y >= min) && hi.is_none_or(|max| y <= max),
+        None => false,
+    }
+}
+
+/// Offline fallback pool from the local cache (Sprint 7): same gates
+/// as the network draw (floors incl. modifier, quality never relaxed,
+/// era, banished genres, runtime/season caps, history exclusion),
+/// shuffled, with the single vote-floor-halving relaxation pass.
+/// Returns `(accepted, expanded_pool)`.
+#[allow(clippy::too_many_arguments)]
+fn cached_pool(
+    db: &Db,
+    media_type: MediaType,
+    era: Era,
+    without_genres: &[i32],
+    excluded: &HashSet<i64>,
+    runtime_cap: RuntimeCap,
+    modifier: Option<Modifier>,
+    target: usize,
+) -> (Vec<AcceptedTitle>, bool) {
+    let base = DiscoverParams::new(media_type, era, without_genres.to_vec());
+    let base = match modifier {
+        Some(m) => m.apply_to_params(base),
+        None => base,
+    };
+    let all = db.list_titles_by_media(media_type).unwrap_or_default();
+
+    let accept = |c: &CachedTitle, vote_floor: i32, details: &TmdbDetails| -> bool {
+        c.vote_count >= i64::from(vote_floor)
+            && c.vote_average >= base.vote_average_min
+            && year_in_era(era, c.release_year)
+            && !c.genre_ids.iter().any(|g| without_genres.contains(g))
+            && runtime_cap.allows(media_type, details)
+            && modifier
+                .map(|m| m.allows(media_type, details))
+                .unwrap_or(true)
+    };
+
+    let to_accepted = |c: &CachedTitle, details: TmdbDetails| AcceptedTitle {
+        title: TmdbTitle {
+            id: c.tmdb_id,
+            title: Some(c.title.clone()),
+            name: None,
+            release_date: c.release_year.map(|y| format!("{y}-01-01")),
+            first_air_date: None,
+            vote_average: c.vote_average,
+            vote_count: c.vote_count,
+            genre_ids: c.genre_ids.clone(),
+            overview: c.overview.clone(),
+            poster_path: c.poster_path.clone(),
+        },
+        details,
+    };
+
+    let mut accepted: Vec<AcceptedTitle> = Vec::new();
+    let mut expanded = false;
+    for vote_floor in [base.vote_count_min, base.vote_count_min / 2] {
+        if accepted.len() >= target {
+            break;
+        }
+        if vote_floor != base.vote_count_min {
+            expanded = true;
+        }
+        let mut candidates: Vec<(CachedTitle, TmdbDetails)> = all
+            .iter()
+            .filter(|c| !excluded.contains(&c.tmdb_id))
+            .filter(|c| !accepted.iter().any(|a| a.title.id == c.tmdb_id))
+            .map(|c| {
+                let details = TmdbDetails {
+                    runtime: c.runtime_minutes,
+                    number_of_seasons: c.number_of_seasons,
+                    ..Default::default()
+                };
+                (c.clone(), details)
+            })
+            .filter(|(c, d)| accept(c, vote_floor, d))
+            .collect();
+        candidates.shuffle(&mut rand::thread_rng());
+        for (c, d) in candidates {
+            if accepted.len() >= target {
+                break;
+            }
+            accepted.push(to_accepted(&c, d));
+        }
+    }
+    (accepted, expanded)
+}
+
+/// Network-first pool collection with per-pool offline cache fallback:
+/// only transport failures (`TmdbError::Network`) fall back; auth /
+/// rate-limit / HTTP errors surface to the user as before.
+#[allow(clippy::too_many_arguments)]
+async fn collect_or_cache(
+    client: &dyn TmdbClient,
+    token: &str,
+    db: &Db,
+    media_type: MediaType,
+    era: Era,
+    without_genres: &[i32],
+    runtime_cap: RuntimeCap,
+    modifier: Option<Modifier>,
+    target: usize,
+) -> Result<(Vec<AcceptedTitle>, bool, bool), String> {
+    let excluded = db.excluded_ids(media_type).unwrap_or_default();
+    match collect_pool(
+        client,
+        token,
+        media_type,
+        era,
+        without_genres,
+        &excluded,
+        runtime_cap,
+        modifier,
+        target,
+    )
+    .await
+    {
+        Ok((pool, expanded)) => Ok((pool, expanded, false)),
+        Err(crate::tmdb::TmdbError::Network(_)) => {
+            let (pool, expanded) = cached_pool(
+                db,
+                media_type,
+                era,
+                without_genres,
+                &excluded,
+                runtime_cap,
+                modifier,
+                target,
+            );
+            Ok((pool, expanded, true))
+        }
+        Err(e) => Err(e.user_message()),
+    }
 }
 
 fn to_cached(media_type: MediaType, t: &TmdbTitle, details: &TmdbDetails) -> CachedTitle {
@@ -362,20 +509,20 @@ pub async fn draw_titles(
     const TARGET: usize = 3;
 
     let expanded_pool: bool;
+    let from_cache: bool;
     let mut selected: Vec<(MediaType, AcceptedTitle)> = Vec::new();
 
     let collect = |media_type: MediaType| {
         let client_ref = client;
         let without = request.without_genres.clone();
-        let excluded = db.excluded_ids(media_type).unwrap_or_default();
         async move {
-            collect_pool(
+            collect_or_cache(
                 client_ref,
                 token,
+                db,
                 media_type,
                 era,
                 &without,
-                &excluded,
                 runtime_cap,
                 modifier,
                 TARGET,
@@ -386,21 +533,24 @@ pub async fn draw_titles(
 
     match format {
         DrawFormat::MovieOnly => {
-            let (mut pool, expanded) = collect(MediaType::Movie).await?;
+            let (mut pool, expanded, cached) = collect(MediaType::Movie).await?;
             expanded_pool = expanded;
+            from_cache = cached;
             pool.truncate(TARGET);
             selected = pool.into_iter().map(|t| (MediaType::Movie, t)).collect();
         }
         DrawFormat::TvOnly => {
-            let (mut pool, expanded) = collect(MediaType::Tv).await?;
+            let (mut pool, expanded, cached) = collect(MediaType::Tv).await?;
             expanded_pool = expanded;
+            from_cache = cached;
             pool.truncate(TARGET);
             selected = pool.into_iter().map(|t| (MediaType::Tv, t)).collect();
         }
         DrawFormat::Both => {
-            let (movies, movie_expanded) = collect(MediaType::Movie).await?;
-            let (shows, tv_expanded) = collect(MediaType::Tv).await?;
+            let (movies, movie_expanded, movie_cached) = collect(MediaType::Movie).await?;
+            let (shows, tv_expanded, tv_cached) = collect(MediaType::Tv).await?;
             expanded_pool = movie_expanded || tv_expanded;
+            from_cache = movie_cached || tv_cached;
 
             if !movies.is_empty() && !shows.is_empty() {
                 // At least one of each, third picked from the remaining pool.
@@ -436,6 +586,7 @@ pub async fn draw_titles(
     Ok(DrawOutcome {
         titles,
         expanded_pool,
+        from_cache,
     })
 }
 
@@ -452,6 +603,7 @@ mod tests {
     struct FakeClient {
         pages: HashMap<(MediaType, u32, i32), DiscoverResponse>,
         details: HashMap<(MediaType, i64), TmdbDetails>,
+        fail_network: bool,
     }
 
     #[async_trait]
@@ -465,6 +617,9 @@ mod tests {
             _token: &str,
             params: &DiscoverParams,
         ) -> Result<DiscoverResponse, TmdbError> {
+            if self.fail_network {
+                return Err(TmdbError::Network("offline (test)".into()));
+            }
             // Faithfully apply the param floors like TMDB would, so
             // modifier tests exercise real filtering, not just keys.
             let mut resp = self
@@ -903,6 +1058,120 @@ mod tests {
             .await
             .unwrap_err();
         assert!(err.contains("Unknown wildcard modifier"), "got: {err}");
+    }
+
+    fn cached_movie(
+        id: i64,
+        year: i32,
+        votes: i64,
+        rating: f64,
+        genres: Vec<i32>,
+        runtime: i32,
+    ) -> CachedTitle {
+        CachedTitle {
+            tmdb_id: id,
+            media_type: MediaType::Movie,
+            title: format!("Cached {id}"),
+            release_year: Some(year),
+            vote_average: rating,
+            vote_count: votes,
+            runtime_or_seasons: Some(format!("{runtime} min")),
+            runtime_minutes: Some(runtime),
+            number_of_seasons: None,
+            genre_ids: genres,
+            overview: Some("Cached overview.".into()),
+            poster_path: None,
+            us_providers: vec![],
+            cached_at: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn offline_draw_falls_back_to_cache_with_all_filters() {
+        let (_dir, db) = open_temp();
+        let fake = FakeClient {
+            fail_network: true,
+            ..Default::default()
+        };
+        db.upsert_title(&cached_movie(201, 2015, 5000, 8.0, vec![28], 100))
+            .unwrap();
+        db.upsert_title(&cached_movie(202, 2010, 4000, 7.5, vec![35], 180))
+            .unwrap();
+        db.upsert_title(&cached_movie(203, 1995, 6000, 8.5, vec![18], 110))
+            .unwrap();
+        db.upsert_title(&cached_movie(204, 2015, 4500, 7.6, vec![10749], 95))
+            .unwrap();
+
+        // 2010s + under-2h + romance banished: only 201 survives.
+        let req = DrawRequest {
+            format: "movie".into(),
+            era: "2010s".into(),
+            without_genres: vec![10749],
+            runtime_cap: Some("under2h".into()),
+            modifier: None,
+        };
+        let out = draw_titles(&fake, "tok", &db, &req)
+            .await
+            .expect("offline draw");
+        assert!(out.from_cache);
+        let ids: HashSet<i64> = out.titles.iter().map(|t| t.tmdb_id).collect();
+        assert_eq!(ids, HashSet::from([201]));
+
+        // Unfiltered offline draw serves 3 from cache.
+        let out2 = draw_titles(&fake, "tok", &db, &request("movie"))
+            .await
+            .expect("offline draw all");
+        assert!(out2.from_cache);
+        assert_eq!(out2.titles.len(), 3);
+        assert!(out2.titles.iter().all(|t| t.tmdb_id >= 201));
+    }
+
+    #[tokio::test]
+    async fn full_loop_mocked_draw_reveal_watched_redraw_excludes() {
+        let (dir, db) = open_temp();
+        let mut fake = FakeClient::default();
+        fake.pages.insert(
+            (MediaType::Movie, 1, 1500),
+            response(&[301, 302, 303, 304], 1),
+        );
+        for id in [301, 302, 303, 304] {
+            fake.details.insert(
+                (MediaType::Movie, id),
+                TmdbDetails {
+                    runtime: Some(100),
+                    ..Default::default()
+                },
+            );
+        }
+
+        let first = draw_titles(&fake, "tok", &db, &request("movie"))
+            .await
+            .expect("first draw");
+        assert!(!first.from_cache);
+        let picked = first.titles[0].clone();
+
+        let reveal = crate::reveal::reveal_title(
+            &fake,
+            "tok",
+            &db,
+            dir.path(),
+            MediaType::Movie,
+            picked.tmdb_id,
+        )
+        .await
+        .expect("reveal mocked");
+        assert_eq!(reveal.title, picked.title);
+
+        db.record_history(picked.tmdb_id, MediaType::Movie, "watched")
+            .unwrap();
+        let second = draw_titles(&fake, "tok", &db, &request("movie"))
+            .await
+            .expect("second draw");
+        assert_eq!(second.titles.len(), 3);
+        assert!(
+            second.titles.iter().all(|t| t.tmdb_id != picked.tmdb_id),
+            "watched title must never re-deal"
+        );
     }
 
     #[test]

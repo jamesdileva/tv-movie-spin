@@ -181,6 +181,70 @@ impl Db {
         .map_err(err_string)
     }
 
+    /// All cached titles for one media type (offline draw fallback).
+    pub fn list_titles_by_media(&self, media_type: MediaType) -> Result<Vec<CachedTitle>, String> {
+        let conn = self.conn.lock().map_err(|_| "Database lock poisoned")?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT tmdb_id, media_type, title, release_year, vote_average, vote_count,
+                        runtime_or_seasons, runtime_minutes, number_of_seasons,
+                        genre_ids, overview, poster_path, us_providers, cached_at
+                 FROM cached_titles WHERE media_type = ?1",
+            )
+            .map_err(err_string)?;
+        let rows = stmt
+            .query_map(params![media_type.as_str()], row_to_title)
+            .map_err(err_string)?;
+        let mut out = Vec::new();
+        for row in rows {
+            out.push(row.map_err(err_string)?);
+        }
+        Ok(out)
+    }
+
+    /// True when the cached row is older than `max_age_days`
+    /// (or has no timestamp) — reveal refreshes stale titles (Sprint 7).
+    pub fn is_stale(
+        &self,
+        tmdb_id: i64,
+        media_type: MediaType,
+        max_age_days: i32,
+    ) -> Result<bool, String> {
+        let conn = self.conn.lock().map_err(|_| "Database lock poisoned")?;
+        let modifier = format!("-{max_age_days} days");
+        let stale: i64 = conn
+            .query_row(
+                "SELECT CASE
+                     WHEN cached_at IS NULL THEN 1
+                     WHEN cached_at < datetime('now', ?3) THEN 1
+                     ELSE 0
+                 END
+                 FROM cached_titles WHERE tmdb_id = ?1 AND media_type = ?2",
+                params![tmdb_id, media_type.as_str(), modifier],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(err_string)?
+            .unwrap_or(1);
+        Ok(stale == 1)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_cached_at(
+        &self,
+        tmdb_id: i64,
+        media_type: MediaType,
+        ts: &str,
+    ) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|_| "Database lock poisoned")?;
+        conn.execute(
+            "UPDATE cached_titles SET cached_at = ?3 WHERE tmdb_id = ?1 AND media_type = ?2",
+            params![tmdb_id, media_type.as_str(), ts],
+        )
+        .map_err(err_string)?;
+        Ok(())
+    }
+
     pub fn count_titles(&self) -> Result<i64, String> {
         let conn = self.conn.lock().map_err(|_| "Database lock poisoned")?;
         conn.query_row("SELECT COUNT(*) FROM cached_titles", [], |r| r.get(0))
@@ -379,6 +443,28 @@ mod tests {
             Some("vetoed")
         );
         assert!(db.record_history(9, MediaType::Movie, "bogus").is_err());
+    }
+
+    #[test]
+    fn list_by_media_and_stale_detection() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let db = open_temp(&dir);
+        db.upsert_title(&sample_title(1, MediaType::Movie)).unwrap();
+        db.upsert_title(&sample_title(2, MediaType::Tv)).unwrap();
+        db.upsert_title(&sample_title(3, MediaType::Movie)).unwrap();
+
+        let movies = db.list_titles_by_media(MediaType::Movie).unwrap();
+        assert_eq!(movies.len(), 2);
+        assert!(movies.iter().all(|t| t.media_type == MediaType::Movie));
+        assert_eq!(db.list_titles_by_media(MediaType::Tv).unwrap().len(), 1);
+
+        // Fresh rows are not stale; backdated rows are.
+        assert!(!db.is_stale(1, MediaType::Movie, 30).unwrap());
+        db.set_cached_at(1, MediaType::Movie, "2000-01-01 00:00:00")
+            .unwrap();
+        assert!(db.is_stale(1, MediaType::Movie, 30).unwrap());
+        // Missing rows report stale (caller fetches fresh details).
+        assert!(db.is_stale(999, MediaType::Movie, 30).unwrap());
     }
 
     #[test]

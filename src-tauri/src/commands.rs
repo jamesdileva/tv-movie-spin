@@ -94,6 +94,7 @@ fn mystery_clue_from_cached(t: &CachedTitle) -> MysteryClue {
 pub struct MysteryDrawOutcome {
     pub cards: Vec<MysteryClue>,
     pub expanded_pool: bool,
+    pub from_cache: bool,
 }
 
 #[tauri::command]
@@ -113,6 +114,7 @@ pub async fn draw_mystery(
             .map(mystery_clue_from_cached)
             .collect(),
         expanded_pool: outcome.expanded_pool,
+        from_cache: outcome.from_cache,
     })
 }
 

@@ -80,7 +80,7 @@ describe("drawMystery", () => {
   });
 
   it("passes the draw request through to Rust", async () => {
-    const outcome = { cards: [], expanded_pool: false };
+    const outcome = { cards: [], expanded_pool: false, from_cache: true };
     mockInvoke.mockResolvedValueOnce(outcome);
     const request = {
       format: "both" as const,

@@ -14,7 +14,7 @@ Blueprint phase mapping: **V1 (MVP)** = Sprints 1–5 + 8 release · **V2** = Sp
 | 4 | Mystery draw (3 clue cards) + fallback relaxation | ✅ Done (2026-12-16) |
 | 5 | Reveal: poster/hook/trailer/providers, mulligan, history | ✅ Done (2026-12-16) |
 | 6 | Wildcard modifiers | ✅ Done (2026-12-16) |
-| 7 | Polish, accessibility, offline/error states, performance | ⬜ Not started |
+| 7 | Polish, accessibility, offline/error states, performance | ✅ Done (2026-12-16) |
 | 8 | V1.0 release: packaging, GitHub Release, smoke test | ⬜ Not started |
 | — | Backlog (V2/V3 extras) | 🧊 Parked |
 
@@ -56,10 +56,10 @@ Blueprint phase mapping: **V1 (MVP)** = Sprints 1–5 + 8 release · **V2** = Sp
 - **Scope:** *Critics' Darling* (8.0+), *Easy Binge* TV ≤ 3 seasons, *Tight Pacing* ≤ 115 min, *Crowd Pleaser* 5,000+ votes; format-compatibility filtering of dealt cards; UI deal/play affordances.
 - **Exit criteria:** Each modifier demonstrably changes the draw (assert via cached candidate sets in tests + manual spot-check); incompatible modifiers never dealt; combined with banishes still yields graceful fallback. **Met 2026-12-16:** 44 Rust tests incl. per-modifier draw filtering (8.0+ only, 5000+ votes only, seasons 1–3 only, ≤115 min incl. boundary) + unknown-modifier rejection; 34 frontend tests incl. compatibility pools; live spot-check: Movies format dealt Critics' Darling + Tight Pacing (no Easy Binge), played Critics' Darling with Sci-Fi/Action banished → all 3 drawn movies ≥8.0 (8.3/8.6/8.0) with no banished genres.
 
-## Sprint 7 — Polish, accessibility, performance (V2)
+## Sprint 7 — Polish, accessibility, performance (V2) ✅
 - **Goal:** 60 fps feel + finish-line robustness.
 - **Scope:** Animation pass (flip/tilt/burn timing, transform/opacity only), hover tilt, reduced-motion + full keyboard play + focus/ARIA polish, cache TTL/refresh behavior, offline-from-cache draws, error-copy pass, loading/empty states audit, mocked E2E full-loop test.
-- **Exit criteria:** Keyboard-only full loop verified; reduced-motion verified; cached-draw responsiveness spot-checked & logged; E2E (mock) green in CI/local.
+- **Exit criteria:** Keyboard-only full loop verified; reduced-motion verified; cached-draw responsiveness spot-checked & logged; E2E (mock) green in CI/local. **Met 2026-12-16:** offline cache fallback + 30-day reveal TTL implemented/tested (49 Rust tests incl. full mocked loop draw→reveal→watched→redraw-excludes); focus lands on first wildcard card, first mystery card, and reveal title (UIA-verified live); reduced-motion neutralizes deal delays; warm launch ≈0.5 s to window (3.7 s cold first-run), network draw ≈1.9 s, reveal ≈0.8 s (live measurements). Sprint 8's separate final audit gate (verification + icon + release) follows — not a second feature-polish pass.
 
 ## Sprint 8 — V1.0 release (+ final polish pass & audit)
 - **Goal:** One-click `.exe` in users' hands.

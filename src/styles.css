@@ -248,7 +248,7 @@ input:focus-visible {
   gap: 0.45rem;
   padding: 1rem 0.85rem;
   cursor: pointer;
-  animation: deal-in 320ms ease both;
+  animation: deal-in 320ms ease backwards;
 }
 
 .wildcard-card:hover {
@@ -304,12 +304,16 @@ input:focus-visible {
   color: var(--text);
   cursor: pointer;
   perspective: 800px;
-  animation: deal-in 320ms ease both;
+  animation: deal-in 320ms ease backwards;
 }
 
 .mystery-card:disabled {
   cursor: default;
   opacity: 1;
+}
+
+.mystery-card:not(:disabled):hover {
+  transform: translateY(-4px);
 }
 
 .mystery-card.dead {
@@ -625,5 +629,11 @@ input:focus-visible {
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+
+  /* Deal-in delays would otherwise leave cards invisible briefly. */
+  .mystery-card,
+  .wildcard-card {
+    animation-delay: 0ms !important;
   }
 }

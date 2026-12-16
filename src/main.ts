@@ -122,6 +122,7 @@ function wireGameLoop(): void {
   const mysteryStatus = mustQuery<HTMLElement>("#mystery-status");
   const mysteryError = mustQuery<HTMLElement>("#mystery-error");
   const mysteryExpanded = mustQuery<HTMLElement>("#mystery-expanded");
+  const mysteryOffline = mustQuery<HTMLElement>("#mystery-offline");
   const restartBtn = mustQuery<HTMLButtonElement>("#restart-button");
   const revealPanel = mustQuery<HTMLElement>("#reveal-panel");
   const revealPoster = mustQuery<HTMLImageElement>("#reveal-poster");
@@ -270,6 +271,7 @@ function wireGameLoop(): void {
       wildcardHand.appendChild(btn);
     }
     updateWildcardUi();
+    wildcardHand.querySelector<HTMLButtonElement>(".wildcard-card")?.focus();
   }
 
   function refreshCardButtons(): void {
@@ -357,6 +359,7 @@ function wireGameLoop(): void {
       refs.backTitle.textContent = reveal.title;
       mysteryStatus.textContent = "";
       renderRevealPanel(reveal);
+      revealTitleEl.focus();
       refreshCardButtons();
     } catch (error) {
       mysteryStatus.textContent = "";
@@ -470,6 +473,7 @@ function wireGameLoop(): void {
     mysteryError.textContent = "";
     mysteryStatus.textContent = "Dealing three mystery cards…";
     mysteryExpanded.hidden = true;
+    mysteryOffline.hidden = true;
 
     try {
       const outcome = await drawMystery({
@@ -481,7 +485,13 @@ function wireGameLoop(): void {
         modifier,
       });
       mysteryExpanded.hidden = !outcome.expanded_pool;
+      mysteryOffline.hidden = !outcome.from_cache;
       renderMysteryCards(outcome.cards);
+      if (outcome.cards.length > 0) {
+        mysteryHand
+          .querySelector<HTMLButtonElement>(".mystery-card:not(:disabled)")
+          ?.focus();
+      }
       if (outcome.cards.length === 0) {
         mysteryStatus.textContent = "";
         mysteryError.textContent =

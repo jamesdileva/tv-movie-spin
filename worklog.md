@@ -16,6 +16,22 @@ Format:
 
 ---
 
+## 2026-12-16 — Sprint 7: Polish & hardening (feature polish)
+- **Status:** Verified
+- **Plan/Scope:** Branch `sprint/7-polish-hardening`. **Sprint 7 vs 8 clarification (maintainer asked):** Sprint 7 = feature polish/hardening (below); Sprint 8 = final audit gate + icon + release packaging (verification, not new polish features). Both kept.
+  - Backend: offline cache fallback (network failure on discover of a pool → draw from local `cached_titles` honoring floors/era/genres/caps/history, flagged `from_cache`); 30-day reveal TTL refresh (`cached_at` via SQL `datetime('now','-30 days')`, best-effort refresh, stale kept on failure).
+  - Frontend: focus management (first wildcard card on entering Step 2, first mystery card after deal, reveal title on flip), reduced-motion animation-delay neutralization, hover lift on enabled mystery cards, offline-cache badge.
+  - Mocked full-loop E2E service test (draw→reveal→record watched→redraw excludes); launch/draw timing measurements recorded.
+- **Implemented:**
+  - Backend: `Db::{list_titles_by_media, is_stale}` (+ test-only `set_cached_at`); draw errors now propagate as `TmdbError` internally so only transport failures trigger the per-pool `cached_pool` fallback (same gates/floors/era/genres/caps/history + single vote-halving relaxation, shuffled); `DrawOutcome/MysteryDrawOutcome.from_cache`; reveal refreshes >30-day rows best-effort (fresh cache skips details entirely).
+  - Frontend: offline badge (`Offline — showing cached titles`), focus to first wildcard/mystery card and reveal `<h3 tabindex=-1>` after flip, mystery hover lift, deal animations now `backwards` fill (hover transform works after deal) + reduced-motion `animation-delay: 0`.
+- **Tested/Verified:**
+  - Rust: `cargo test` ✅ **49 passed** — offline fallback filters (2010s+under2h+romance-banish → only the surviving cached movie; unfiltered serves 3 with `from_cache`), full mocked loop (draw→reveal→watched→redraw excludes picked title), TTL fresh-skip + stale-refresh, DB list/stale; clippy `-D warnings` ✅, fmt ✅.
+  - Frontend: format/lint/typecheck ✅, Vitest **34 passed** ✅, build ✅.
+  - **Live UIA keyboard loop + timings:** launch-to-window 486 ms warm (3,699 ms cold first run after rebuild), genre toggle (AT toggle) → wildcard step focus on first wildcard card → played Crowd Pleaser via Enter → draw 1,914 ms with focus landing on first mystery card → flip via Enter, focus on reveal title (*Raging Bull*, fuboTV badge), reveal 821 ms; offline badge correctly absent online.
+- **Commit/Push:** branch `sprint/7-polish-hardening`, `feat(sprint-7): polish & hardening — offline cache, TTL, focus, E2E` → pushed; solo fast-forward `main`.
+- **Decisions/Notes/Follow-ups:** Sprint 8 proceeds immediately in the same session per maintainer instruction: final audit gate (deps/security/dead-code/docs) + custom icon + 1.0.0 release.
+
 ## 2026-12-16 — Sprint 6: Wildcard modifiers (Step 2)
 - **Status:** Verified
 - **Plan/Scope:** Branch `sprint/6-wildcards`. Insert Step 2 between banish and mystery draw: deal 2 format-compatible wildcards, play 0–1. Modifiers: Critics' Darling (quality floor 8.0), Easy Binge (TV seasons 1–3, unknown rejected), Tight Pacing (movie runtime ≤115, stacks with top-bar <120 cap), Crowd Pleaser (vote floor 5000; fallback relaxation still only halves the vote floor, quality floor never relaxes). Backend `modifier` on the draw request, validated at the boundary; frontend pure wildcard module mirrors compatibility. Live-verify by playing the dealt wildcard and checking drawn clues obey it.
