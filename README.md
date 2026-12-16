@@ -6,7 +6,7 @@ Stop scrolling streaming catalogues for 30 minutes. Play a 15-second card hand a
 
 A single, standalone, locally run Windows `.exe` — no browser tabs, no cloud accounts, no background services, no telemetry.
 
-![Status](https://img.shields.io/badge/status-Sprint%200%3A%20docs%20%2B%20repo%20scaffold-blue)
+![Status](https://img.shields.io/badge/status-Sprint%201%20done%3A%20scaffold%20builds%20.exe-blue)
 
 ## How it works (the 15-second loop)
 
@@ -49,14 +49,22 @@ This app never ships with a developer's personal API key. On first run, a Settin
 
 ## Development
 
-> The app scaffold lands in **Sprint 1** (see roadmap). Planned commands:
+> Sprint 1 scaffold is in: single-window shell (top bar, attribution footer, Settings stub). Game loop lands Sprints 3–5.
 
 ```powershell
-npm install          # frontend deps
-npm run dev          # Vite dev server
+npm install          # frontend deps (lockfile committed: use `npm ci` for exact repro)
+npm run dev          # Vite dev server (browser-only preview, bridge falls back)
 npm run tauri dev    # desktop app in dev mode
-npm run tauri build  # one-click single .exe (Sprint 1 exit criterion)
+npm run tauri build  # one-click portable .exe + NSIS setup .exe under src-tauri/target/release/
+npm run lint         # ESLint
+npm run typecheck    # tsc --noEmit
+npm run test         # Vitest (no TMDB key/network needed)
+cargo fmt --manifest-path src-tauri/Cargo.toml --check
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path src-tauri/Cargo.toml
 ```
+
+Verified Sprint 1 (2026-12-16): portable `tv-movie-spin.exe` ≈ 4.1 MiB and NSIS setup ≈ 1.3 MiB build cleanly; the portable exe launches from an arbitrary folder (WebView2 present on the dev machine, `158.x`); CI runs the full gate above on Windows. See `worklog.md`.
 
 ## Project docs
 

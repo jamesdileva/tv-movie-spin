@@ -8,7 +8,7 @@ Blueprint phase mapping: **V1 (MVP)** = Sprints 1–5 + 8 release · **V2** = Sp
 | Sprint | Name | Status |
 |---|---|---|
 | 0 | Docs, architecture suite & repo setup | ✅ Done (2026-12-15) |
-| 1 | Tauri + Vite scaffold → one-click `.exe` | ⬜ Planned |
+| 1 | Tauri + Vite scaffold → one-click `.exe` | ✅ Done (2026-12-16) |
 | 2 | TMDB client, curation gates, SQLite, Settings/token | ⬜ Not started |
 | 3 | Core loop UI: controls + Banish hand | ⬜ Not started |
 | 4 | Mystery draw (3 clue cards) + fallback relaxation | ⬜ Not started |
@@ -25,11 +25,11 @@ Blueprint phase mapping: **V1 (MVP)** = Sprints 1–5 + 8 release · **V2** = Sp
 - **Scope:** `docs/architecture/01–08` + ADRs 0001/0002, this roadmap, `AGENTS.md`, `README.md`, `worklog.md`, `.gitignore`, `LICENSE` (MIT), `SECURITY.md`, `CHANGELOG.md`, `.env.example`, CI skeleton; public GitHub repo `tv-movie-spin`.
 - **Exit criteria:** All files present & linked; decisions recorded (Tauri v2 + vanilla TS, user token, public/MIT); first commit pushed. **Met 2026-12-15.**
 
-## Sprint 1 — Tauri + Vite scaffold → one-click `.exe`
+## Sprint 1 — Tauri + Vite scaffold → one-click `.exe` ✅
 - **Goal:** Prove the deliverable shape before features.
 - **Scope:** `npm create tauri-app` (vanilla-ts), single window app shell (top bar placeholder, TMDB attribution footer, Settings gear stub), ESLint/Prettier/Vitest + `cargo fmt/clippy` wiring, CI Windows build job activated on app paths/tags. Verify WebView2 assumption on cleanest available profile.
 - **Out of scope:** TMDB calls, SQLite schema, game logic.
-- **Exit criteria:** `npm run tauri build` succeeds; portable `.exe` launches, shows shell, closes cleanly; tests/lint commands run green; worklog records exe size + WebView2 finding.
+- **Exit criteria:** `npm run tauri build` succeeds; portable `.exe` launches, shows shell, closes cleanly; tests/lint commands run green; worklog records exe size + WebView2 finding. **Met 2026-12-16:** portable exe 4.06 MiB + NSIS setup 1.30 MiB; launched from a foreign folder, window titled "TV Movie Spin", graceful close; WebView2 `158.0.4370.61` present on dev machine (clean-profile check deferred to Sprint 8 smoke test); ESLint/typecheck/Vitest (2 tests), `cargo fmt --check`/`clippy -D warnings`/`cargo test` (1 test), `npm audit` clean.
 
 ## Sprint 2 — TMDB client, curation gates, SQLite, Settings/token
 - **Goal:** Data layer end-to-end (headless-verifiable), token UX shell.

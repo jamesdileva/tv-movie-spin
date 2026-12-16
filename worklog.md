@@ -16,6 +16,24 @@ Format:
 
 ---
 
+## 2026-12-16 — Sprint 1: Tauri + Vite scaffold → one-click `.exe`
+- **Status:** Verified
+- **Plan/Scope:** Branch `sprint/1-tauri-scaffold`. Scaffold Tauri v2 + Vite vanilla-TS (no TMDB/SQLite/game logic — Sprint 2+); single-window app shell: top bar placeholder (format/era/runtime), TMDB attribution footer, Settings gear + modal stub (token input disabled/deferred to Sprint 2 storage — Sprint 1 only proves the shell/modal open-close); ESLint/Prettier/Vitest + `cargo fmt`/`clippy` wiring; update CI Windows build job to trigger on `main`/`sprint/**`/tags. Risks: Tauri v2 template drift from current CLI, WebView2 bootstrapper size, first-build time.
+- **Implemented:**
+  - Scaffolded with `create-tauri-app@4.7.5` (`--template vanilla-ts --manager npm`, identifier `com.jamesdileva.tvmoviespin`) in a temp dir and merged (repo `README`/`.gitignore` kept).
+  - Renamed to TV Movie Spin everywhere (`package.json`, `Cargo.toml`/`tv-movie-spin` + `tv_movie_spin_lib`, `tauri.conf.json` product/window title, 1100×750 min 900×600); removed template greet demo + opener plugin (least-privilege per doc 06: capability is `core:default` only; external-link handling returns in Sprint 5 with a scoped capability).
+  - Shell (`index.html`/`src/main.ts`/`src/styles.css`): dark cinematic top bar with disabled format/era/runtime placeholders, Settings button + `<dialog>` stub (token input present but disabled, Sprint 2 wires storage+validation), 3 placeholder mystery cards, version label fed by new Rust `app_info` command via typed `src/api/bridge.ts` (browser fallback for Vite-only dev), TMDB attribution footer, reduced-motion + focus-visible styles.
+  - Hardening: strict CSP in `tauri.conf.json` (`self` + TMDB image host + Vite HMR connect for dev); bundle target NSIS (installer produced cleanly) with `downloadBootstrapper` WebView2 mode; portable app binary remains the primary artifact.
+  - Tooling: ESLint 9 flat config, Prettier scoped to code files (`.prettierignore`), Vitest 5 (upgraded from 3 to clear dev-only advisories; `npm audit` now 0 vulnerabilities), `cargo fmt`/`clippy -D warnings`. `package-lock.json` + `Cargo.lock` committed for reproducible builds. CI `build-exe` now runs lint/typecheck/tests/fmt/clippy/`tauri build` on Windows for `main`/`sprint/**`/`v*` tags and uploads both `.exe` artifacts.
+- **Tested/Verified:**
+  - `npm run lint` ✅, `npm run typecheck` ✅, `npm run test` ✅ (Vitest 5.1.2, 2 tests: bridge success + fallback), `npm run format:check` scope-formatted ✅, `npm audit` ✅ 0 vulnerabilities.
+  - `cargo fmt --check` ✅, `cargo clippy --all-targets -- -D warnings` ✅, `cargo test` ✅ (1 test: `app_info`).
+  - `npm run tauri build` ✅ (release ~5 min): portable `tv-movie-spin.exe` **4.06 MiB**, NSIS `TV Movie Spin_0.1.0_x64-setup.exe` **1.30 MiB**.
+  - Launch smoke test ✅: copied portable exe to a foreign folder (`%TEMP%\opencode\tms-smoke\`), launched → process responding, window title "TV Movie Spin"; screenshot (temp only, not committed) confirms shell renders (top bar, disabled controls, placeholder cards, attribution footer); `CloseMainWindow` graceful exit ✅.
+  - WebView2 finding: present on dev machine at `158.0.4370.61`; clean-machine/bootstrapper behavior still to verify at Sprint 8 smoke test (doc 07).
+- **Commit/Push:** branch `sprint/1-tauri-scaffold`, `feat(sprint-1): Tauri v2 + Vite scaffold with one-click .exe shell` → pushed; solo-maintainer fast-forward of `main` per `AGENTS.md` after verification (CI on both refs).
+- **Decisions/Notes/Follow-ups:** NSIS installer was clean on first try, so it ships alongside the portable exe (portable stays primary). Template's opener plugin removed until Sprint 5 actually needs external trailer links. Next: Sprint 2 — TMDB client behind trait, curation-gated query builder, SQLite schema, Settings token storage/validation (docs 03/04/06).
+
 ## 2026-12-15 — Sprint 0: Docs, architecture suite & repo setup
 - **Status:** Verified
 - **Plan/Scope:** Create the architecture suite, `AGENTS.md`, `README.md`, `worklog.md`, `.gitignore`, and a public GitHub repo — before any app code. Decide stack, TMDB-key strategy, frontend, repo name/visibility/license with the maintainer.

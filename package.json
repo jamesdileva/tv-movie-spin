@@ -1,0 +1,32 @@
+{
+  "name": "tv-movie-spin",
+  "private": true,
+  "version": "0.1.0",
+  "description": "15-second card-draft picker for one curated US movie/TV show",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "format": "prettier --write \"src/**/*.{ts,css}\" \"index.html\" \"*.{json,js,ts}\"",
+    "format:check": "prettier --check \"src/**/*.{ts,css}\" \"index.html\" \"*.{json,js,ts}\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@tauri-apps/cli": "^2",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.0.16",
+    "vitest": "^5.1.2"
+  }
+}
