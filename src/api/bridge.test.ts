@@ -8,7 +8,12 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: mockInvoke,
 }));
 
-import { drawTitles, getAppInfo, getTokenStatus, setTmdbToken } from "./bridge";
+import {
+  drawMystery,
+  getAppInfo,
+  getTokenStatus,
+  setTmdbToken,
+} from "./bridge";
 
 describe("getAppInfo", () => {
   beforeEach(() => {
@@ -66,13 +71,13 @@ describe("token bridge", () => {
   });
 });
 
-describe("drawTitles", () => {
+describe("drawMystery", () => {
   beforeEach(() => {
     mockInvoke.mockReset();
   });
 
   it("passes the draw request through to Rust", async () => {
-    const outcome = { titles: [], expanded_pool: false };
+    const outcome = { cards: [], expanded_pool: false };
     mockInvoke.mockResolvedValueOnce(outcome);
     const request = {
       format: "both" as const,
@@ -80,7 +85,7 @@ describe("drawTitles", () => {
       without_genres: [27],
       runtime_cap: "any" as const,
     };
-    await expect(drawTitles(request)).resolves.toEqual(outcome);
-    expect(mockInvoke).toHaveBeenCalledWith("draw_titles", { request });
+    await expect(drawMystery(request)).resolves.toEqual(outcome);
+    expect(mockInvoke).toHaveBeenCalledWith("draw_mystery", { request });
   });
 });

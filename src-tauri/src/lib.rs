@@ -29,7 +29,7 @@ pub fn run() {
             commands::app_info,
             commands::get_token_status,
             commands::set_tmdb_token,
-            commands::draw_titles,
+            commands::draw_mystery,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

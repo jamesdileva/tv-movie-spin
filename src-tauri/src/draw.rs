@@ -111,34 +111,59 @@ async fn evaluate_candidate(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-async fn process_results(
+/// Raw candidates gathered per pass (~3 pages of 20) before evaluation —
+/// smart page randomization (doc 04) needs a pool to shuffle, otherwise
+/// page 1's top hits would win every draw.
+const RAW_POOL_TARGET: usize = 60;
+
+/// Gather raw (unevaluated) candidates: page 1 for `total_pages`, then
+/// shuffled remaining pages (cap `MAX_PAGES`) until the pool reaches
+/// `RAW_POOL_TARGET` or pages run out. Dedupes against `seen` (updated
+/// here) and skips history-excluded IDs.
+async fn gather_raw_pool(
     client: &dyn TmdbClient,
     token: &str,
-    media_type: MediaType,
-    runtime_cap: RuntimeCap,
+    base: &DiscoverParams,
     excluded: &HashSet<i64>,
     seen: &mut HashSet<i64>,
-    accepted: &mut Vec<AcceptedTitle>,
-    target: usize,
-    results: Vec<TmdbTitle>,
-) {
-    for raw in results {
-        if accepted.len() >= target {
-            break;
-        }
-        if excluded.contains(&raw.id) || !seen.insert(raw.id) {
-            continue;
-        }
-        if let Some(acc) = evaluate_candidate(client, token, media_type, raw, runtime_cap).await {
-            accepted.push(acc);
+) -> Result<Vec<TmdbTitle>, String> {
+    fn add_to_pool(
+        pool: &mut Vec<TmdbTitle>,
+        results: Vec<TmdbTitle>,
+        excluded: &HashSet<i64>,
+        seen: &mut HashSet<i64>,
+    ) {
+        for t in results {
+            if !excluded.contains(&t.id) && seen.insert(t.id) {
+                pool.push(t);
+            }
         }
     }
+
+    let mut pool: Vec<TmdbTitle> = Vec::new();
+    let first = client
+        .discover(token, &base.clone().with_page(1))
+        .await
+        .map_err(|e| e.user_message())?;
+    let cap = first.total_pages.min(MAX_PAGES);
+    add_to_pool(&mut pool, first.results, excluded, seen);
+
+    for page in shuffled_pages(cap) {
+        if pool.len() >= RAW_POOL_TARGET {
+            break;
+        }
+        let resp = client
+            .discover(token, &base.clone().with_page(page))
+            .await
+            .map_err(|e| e.user_message())?;
+        add_to_pool(&mut pool, resp.results, excluded, seen);
+    }
+    Ok(pool)
 }
 
-/// One collection pass at a given set of discover params: page 1, then
-/// shuffled remaining pages (cap `MAX_PAGES`), evaluating candidates
-/// in arrival order until `target` are accepted.
+/// One collection pass: gather a raw pool, shuffle it, then evaluate
+/// candidates (details + runtime cap) in shuffled order until
+/// `target` are accepted — so any gathered title can win the draw.
 #[allow(clippy::too_many_arguments)]
 async fn run_pass(
     client: &dyn TmdbClient,
@@ -151,44 +176,15 @@ async fn run_pass(
     accepted: &mut Vec<AcceptedTitle>,
     target: usize,
 ) -> Result<(), String> {
-    let first = client
-        .discover(token, &base.clone().with_page(1))
-        .await
-        .map_err(|e| e.user_message())?;
-    let cap = first.total_pages.min(MAX_PAGES);
-    process_results(
-        client,
-        token,
-        media_type,
-        runtime_cap,
-        excluded,
-        seen,
-        accepted,
-        target,
-        first.results,
-    )
-    .await;
-
-    for page in shuffled_pages(cap) {
+    let mut pool = gather_raw_pool(client, token, base, excluded, seen).await?;
+    pool.shuffle(&mut rand::thread_rng());
+    for raw in pool {
         if accepted.len() >= target {
             break;
         }
-        let resp = client
-            .discover(token, &base.clone().with_page(page))
-            .await
-            .map_err(|e| e.user_message())?;
-        process_results(
-            client,
-            token,
-            media_type,
-            runtime_cap,
-            excluded,
-            seen,
-            accepted,
-            target,
-            resp.results,
-        )
-        .await;
+        if let Some(acc) = evaluate_candidate(client, token, media_type, raw, runtime_cap).await {
+            accepted.push(acc);
+        }
     }
     Ok(())
 }
@@ -601,6 +597,25 @@ mod tests {
             .await
             .unwrap_err();
         assert!(err.contains("Unknown runtime cap"), "got: {err}");
+    }
+
+    #[tokio::test]
+    async fn draw_gathers_candidates_across_random_pages() {
+        let (_dir, db) = open_temp();
+        let mut fake = FakeClient::default();
+        fake.pages
+            .insert((MediaType::Movie, 1, 1500), response(&[71], 3));
+        fake.pages
+            .insert((MediaType::Movie, 2, 1500), response(&[72], 3));
+        fake.pages
+            .insert((MediaType::Movie, 3, 1500), response(&[73], 3));
+
+        let out = draw_titles(&fake, "tok", &db, &request("movie"))
+            .await
+            .expect("draw");
+        let ids: HashSet<i64> = out.titles.iter().map(|t| t.tmdb_id).collect();
+        assert_eq!(ids, HashSet::from([71, 72, 73]));
+        assert!(!out.expanded_pool);
     }
 
     #[test]

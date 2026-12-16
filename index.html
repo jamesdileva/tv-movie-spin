@@ -100,27 +100,33 @@
         </section>
 
         <section
-          id="pool-check"
-          class="pool-check"
+          id="mystery-step"
+          class="mystery-step"
           hidden
-          aria-labelledby="pool-title"
+          aria-labelledby="mystery-title"
         >
-          <h2 id="pool-title">Pool check</h2>
-          <p class="pool-hint">
-            These titles passed your filters (mystery cards arrive in Sprint 4).
+          <h2 id="mystery-title">Step 3 · The mystery draw</h2>
+          <p class="mystery-hint">
+            Read the clues. Flipping a card arrives in Sprint 5.
           </p>
-          <p id="pool-expanded" class="expanded-badge" hidden>
+          <p id="mystery-expanded" class="expanded-badge" hidden>
             Expanded pool slightly to find 3 matches
           </p>
-          <ul id="pool-list" class="pool-list"></ul>
-          <p id="pool-error" class="pool-error" aria-live="polite"></p>
+          <div
+            id="mystery-hand"
+            class="mystery-hand"
+            role="group"
+            aria-label="Mystery cards"
+          ></div>
+          <p id="mystery-status" class="mystery-status" aria-live="polite"></p>
+          <p id="mystery-error" class="mystery-error" aria-live="polite"></p>
           <button type="button" id="restart-button" class="ghost-button">
             Start over
           </button>
         </section>
 
         <p class="sprint-note">
-          Sprint 3 — controls + banish hand.
+          Sprint 4 — mystery draw.
           <span data-app-version>v0.1.0</span>
         </p>
       </main>

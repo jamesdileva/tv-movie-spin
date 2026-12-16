@@ -13,6 +13,11 @@
   box-sizing: border-box;
 }
 
+/* Author display rules would otherwise override the `hidden` attribute. */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   background:
@@ -119,7 +124,7 @@ input:focus-visible {
 }
 
 .banish-step h2,
-.pool-check h2 {
+.mystery-step h2 {
   margin: 0 0 0.5rem;
   font-size: 1.5rem;
 }
@@ -212,13 +217,87 @@ input:focus-visible {
   border-color: var(--accent);
 }
 
-.pool-check {
-  max-width: 36rem;
+.mystery-step {
+  max-width: 44rem;
 }
 
-.pool-hint {
+.mystery-hint {
   color: var(--muted);
   margin: 0 0 0.75rem;
+}
+
+.mystery-hand {
+  display: flex;
+  gap: 1.25rem;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+
+.mystery-card {
+  width: 170px;
+  min-height: 240px;
+  border-radius: 12px;
+  border: 1px solid var(--accent);
+  background: repeating-linear-gradient(
+    45deg,
+    #23242a 0 10px,
+    #1d1f24 10px 20px
+  );
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 1.25rem 1rem;
+  text-align: center;
+  animation: deal-in 320ms ease both;
+}
+
+.mystery-card.deal-1 {
+  animation-delay: 0ms;
+}
+
+.mystery-card.deal-2 {
+  animation-delay: 130ms;
+}
+
+.mystery-card.deal-3 {
+  animation-delay: 260ms;
+}
+
+@keyframes deal-in {
+  from {
+    opacity: 0;
+    transform: translateY(26px) rotate(-3deg);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg);
+  }
+}
+
+.clue-year {
+  font-size: 1.9rem;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.clue-line {
+  color: var(--text);
+  font-size: 0.95rem;
+}
+
+.mystery-status {
+  color: var(--muted);
+  min-height: 1.2em;
+  margin: 1rem 0 0;
+}
+
+.mystery-error {
+  color: #e08a84;
+  min-height: 1.2em;
+  margin: 0.25rem 0 0.75rem;
 }
 
 .expanded-badge {
@@ -229,28 +308,6 @@ input:focus-visible {
   border-radius: 999px;
   color: var(--accent);
   font-size: 0.75rem;
-}
-
-.pool-list {
-  list-style: none;
-  margin: 0 0 1rem;
-  padding: 0;
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.pool-list li {
-  background: var(--panel);
-  border: 1px solid var(--panel-border);
-  border-radius: 8px;
-  padding: 0.6rem 0.9rem;
-}
-
-.pool-error {
-  color: #e08a84;
-  min-height: 1.2em;
 }
 
 .sprint-note {

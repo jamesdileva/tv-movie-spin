@@ -11,7 +11,7 @@ Blueprint phase mapping: **V1 (MVP)** = Sprints 1–5 + 8 release · **V2** = Sp
 | 1 | Tauri + Vite scaffold → one-click `.exe` | ✅ Done (2026-12-16) |
 | 2 | TMDB client, curation gates, SQLite, Settings/token | ✅ Done (2026-12-16) |
 | 3 | Core loop UI: controls + Banish hand | ✅ Done (2026-12-16) |
-| 4 | Mystery draw (3 clue cards) + fallback relaxation | ⬜ Not started |
+| 4 | Mystery draw (3 clue cards) + fallback relaxation | ✅ Done (2026-12-16) |
 | 5 | Reveal: poster/hook/trailer/providers, mulligan, history | ⬜ Not started |
 | 6 | Wildcard modifiers | ⬜ Not started |
 | 7 | Polish, accessibility, offline/error states, performance | ⬜ Not started |
@@ -41,10 +41,10 @@ Blueprint phase mapping: **V1 (MVP)** = Sprints 1–5 + 8 release · **V2** = Sp
 - **Scope:** Top controls (format/era/runtime-cap with TV-disable rule); 5-card Banish hand with genre mapping incl. **Drama pitfall rule** (doc 05); banish 2–3 selection, burn animation, `without_genres` wired to Sprint 2 draw.
 - **Exit criteria:** Banishing Horror visibly excludes horror from drawn pools (verify via cached titles); keyboard-only banish works; reduced-motion respected; frontend tests for selection rules green. **Met 2026-12-16:** `genreIdsForBanished("movie", ["horror"…])` contains 27 (unit-tested) and draw tests prove `without_genres` reaches TMDB requests; runtime cap enforced in draw service (27 Rust tests); 16 frontend tests green incl. selection rules; UIA smoke test: 5 cards dealt → confirm disabled → 2 toggled → confirm enabled → Rust draw invoked (no-token error shown). Reduced-motion handled by the global CSS rule (full a11y pass Sprint 7).
 
-## Sprint 4 — Mystery draw (3 clue cards) + fallback relaxation
+## Sprint 4 — Mystery draw (3 clue cards) + fallback relaxation ✅
 - **Goal:** The signature face-down draw.
 - **Scope:** Draw command returning 3 distinct clue DTOs (year • genres • rating • runtime/seasons, no title/poster); face-down card UI + deal animation; single-pass fallback relaxation with "Expanded pool" badge; empty/error states (no token, offline, zero results).
-- **Exit criteria:** Full flow controls→banish→3 clue cards works live; forced narrow-filter case (e.g. 90s + Horror + Crowd-Pleaser-scale floors) either relaxes with badge or explains itself — never a dead screen or silent foreign/low-quality filler.
+- **Exit criteria:** Full flow controls→banish→3 clue cards works live; forced narrow-filter case (e.g. 90s + Horror + Crowd-Pleaser-scale floors) either relaxes with badge or explains itself — never a dead screen or silent foreign/low-quality filler. **Met live 2026-12-16** with the maintainer's saved token (UI-only verification, token file never read by agent): default Both draw and narrow Movies/90s-&-Older/Under-2-Hours/Horror-banished draw both dealt 3 clue cards honoring every filter (runtimes 110–118 min, years ≤1999, no Horror genres); fallback unit-tested (Sprint 2) + badge wiring verified. Two live-found defects fixed in-sprint: `[hidden]` CSS override making the badge always-visible, and page-1 popularity bias (now gathers+shuffles a ~60-title raw pool across random pages before evaluating, per doc 04).
 
 ## Sprint 5 — Reveal, providers, mulligan, history actions (→ V1 feature-complete)
 - **Goal:** Complete the loop; the pick you watch.

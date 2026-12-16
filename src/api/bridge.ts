@@ -49,29 +49,27 @@ export interface DrawRequest {
   runtime_cap: "any" | "under2h";
 }
 
-export interface DrawnTitle {
+/**
+ * Clue-only card back (doc 05 step 3). Title/poster/overview are
+ * deliberately absent — the mystery cannot be spoiled by the frontend.
+ */
+export interface MysteryClue {
   tmdb_id: number;
   media_type: "movie" | "tv";
-  title: string;
   release_year: number | null;
-  vote_average: number;
-  vote_count: number;
-  runtime_or_seasons: string | null;
-  runtime_minutes: number | null;
-  number_of_seasons: number | null;
   genre_ids: number[];
-  overview: string | null;
-  poster_path: string | null;
-  us_providers: string[];
-  cached_at: string | null;
+  vote_average: number;
+  runtime_or_seasons: string | null;
 }
 
-export interface DrawOutcome {
-  titles: DrawnTitle[];
+export interface MysteryDrawOutcome {
+  cards: MysteryClue[];
   expanded_pool: boolean;
 }
 
-/** Draw up to 3 gated titles for the current filter/banish selection. */
-export async function drawTitles(request: DrawRequest): Promise<DrawOutcome> {
-  return invoke<DrawOutcome>("draw_titles", { request });
+/** Draw up to 3 face-down mystery cards for the current selection. */
+export async function drawMystery(
+  request: DrawRequest,
+): Promise<MysteryDrawOutcome> {
+  return invoke<MysteryDrawOutcome>("draw_mystery", { request });
 }
