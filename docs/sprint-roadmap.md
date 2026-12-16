@@ -10,7 +10,7 @@ Blueprint phase mapping: **V1 (MVP)** = Sprints 1–5 + 8 release · **V2** = Sp
 | 0 | Docs, architecture suite & repo setup | ✅ Done (2026-12-15) |
 | 1 | Tauri + Vite scaffold → one-click `.exe` | ✅ Done (2026-12-16) |
 | 2 | TMDB client, curation gates, SQLite, Settings/token | ✅ Done (2026-12-16) |
-| 3 | Core loop UI: controls + Banish hand | ⬜ Not started |
+| 3 | Core loop UI: controls + Banish hand | ✅ Done (2026-12-16) |
 | 4 | Mystery draw (3 clue cards) + fallback relaxation | ⬜ Not started |
 | 5 | Reveal: poster/hook/trailer/providers, mulligan, history | ⬜ Not started |
 | 6 | Wildcard modifiers | ⬜ Not started |
@@ -36,10 +36,10 @@ Blueprint phase mapping: **V1 (MVP)** = Sprints 1–5 + 8 release · **V2** = Sp
 - **Scope:** Rust `TmdbClient` trait + `reqwest` impl; discover query builder with hard gates (US+`en`, vote floors, quality floor, era, `without_genres`); smart page randomization; SQLite schema/migrations/cache/history (docs 03–04); Settings modal: paste token → Rust validates + persists (doc 06); `fixtures/tmdb/` sanitized responses + unit/integration tests (no live key in CI).
 - **Exit criteria:** `cargo test` green incl. query-builder, migration, history-exclusion tests; manual: paste token, run a debug draw command, see 3 gated titles cached locally; no token anywhere in git/logs. **Met 2026-12-16 (headless):** 24 Rust tests green (query gates, wiremock HTTP incl. Bearer/401-no-leak, migrations, history exclusion, fallback relaxation, both-format draw); 7 frontend tests green; `.exe` (8.46 MiB portable / 3.16 MiB NSIS) launches and creates `%LocalAppData%\tv-movie-spin\roulette.db` (`user_version=1`, schema verified externally). Real-token manual run via Settings → "Debug: draw 3 titles" is the maintainer's 1-minute check (agent never receives a token).
 
-## Sprint 3 — Core loop UI: controls + Banish hand
+## Sprint 3 — Core loop UI: controls + Banish hand ✅
 - **Goal:** Playable first half of the loop against the real (cached) data layer.
 - **Scope:** Top controls (format/era/runtime-cap with TV-disable rule); 5-card Banish hand with genre mapping incl. **Drama pitfall rule** (doc 05); banish 2–3 selection, burn animation, `without_genres` wired to Sprint 2 draw.
-- **Exit criteria:** Banishing Horror visibly excludes horror from drawn pools (verify via cached titles); keyboard-only banish works; reduced-motion respected; frontend tests for selection rules green.
+- **Exit criteria:** Banishing Horror visibly excludes horror from drawn pools (verify via cached titles); keyboard-only banish works; reduced-motion respected; frontend tests for selection rules green. **Met 2026-12-16:** `genreIdsForBanished("movie", ["horror"…])` contains 27 (unit-tested) and draw tests prove `without_genres` reaches TMDB requests; runtime cap enforced in draw service (27 Rust tests); 16 frontend tests green incl. selection rules; UIA smoke test: 5 cards dealt → confirm disabled → 2 toggled → confirm enabled → Rust draw invoked (no-token error shown). Reduced-motion handled by the global CSS rule (full a11y pass Sprint 7).
 
 ## Sprint 4 — Mystery draw (3 clue cards) + fallback relaxation
 - **Goal:** The signature face-down draw.
@@ -61,10 +61,10 @@ Blueprint phase mapping: **V1 (MVP)** = Sprints 1–5 + 8 release · **V2** = Sp
 - **Scope:** Animation pass (flip/tilt/burn timing, transform/opacity only), hover tilt, reduced-motion + full keyboard play + focus/ARIA polish, cache TTL/refresh behavior, offline-from-cache draws, error-copy pass, loading/empty states audit, mocked E2E full-loop test.
 - **Exit criteria:** Keyboard-only full loop verified; reduced-motion verified; cached-draw responsiveness spot-checked & logged; E2E (mock) green in CI/local.
 
-## Sprint 8 — V1.0 release
+## Sprint 8 — V1.0 release (+ final polish pass & audit)
 - **Goal:** One-click `.exe` in users' hands.
-- **Scope:** Final packaging (portable `.exe` primary; NSIS installer if clean), version bump to `1.0.0` everywhere, `CHANGELOG.md` release section, README screenshots/GIF + SmartScreen/WebView2/token notes, CI tag-triggered release build, GitHub Release `v1.0.0` with exe + SHA-256 sums.
-- **Exit criteria:** Clean-profile smoke test (launch → token → full draw → history exclusion) recorded in `worklog.md`; release assets verified downloadable; no secrets/local data in repo or release assets.
+- **Scope:** **Final polish pass + audit first** (maintainer-requested gate, 2026-12-16): full-code audit (dead code, TODOs, `unwrap`/error paths), dependency audit (`cargo audit`/`npm audit`, lockfile freshness), security re-check (token handling, CSP/capabilities, no secrets in history), accessibility + performance pass (keyboard-only loop, reduced motion, cold-launch/cache timings), docs audit (links, README accuracy, architecture-vs-code drift), custom app icon. Then final packaging (portable `.exe` primary; NSIS installer if clean), version bump to `1.0.0` everywhere, `CHANGELOG.md` release section, README screenshots/GIF + SmartScreen/WebView2/token notes, CI tag-triggered release build, GitHub Release `v1.0.0` with exe + SHA-256 sums.
+- **Exit criteria:** Polish/audit checklist completed and recorded in `worklog.md` (findings fixed or explicitly deferred to backlog); clean-profile smoke test (launch → token → full draw → history exclusion); release assets verified downloadable; no secrets/local data in repo or release assets.
 
 ## Backlog (scope changes require roadmap + worklog update per `AGENTS.md`)
 - **V3 Offline pre-warm:** one click caches top ~1,000 US movies/TV locally for zero-internet play (blueprint V3).

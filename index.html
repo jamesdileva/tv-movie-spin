@@ -12,35 +12,30 @@
       <header class="top-bar">
         <div class="brand">TV Movie Spin</div>
 
-        <!-- Sprint 3 wires these controls to the draw; Sprint 1 is shell only. -->
-        <fieldset
-          class="controls"
-          disabled
-          aria-label="Draw controls (coming in Sprint 3)"
-        >
+        <fieldset class="controls" aria-label="Draw controls">
           <label>
             Format
-            <select name="format" aria-label="Format">
-              <option>Both</option>
-              <option>Movies</option>
-              <option>TV Shows</option>
+            <select id="format-select" name="format" aria-label="Format">
+              <option value="both" selected>Both</option>
+              <option value="movie">Movies</option>
+              <option value="tv">TV Shows</option>
             </select>
           </label>
           <label>
             Era
-            <select name="era" aria-label="Era">
-              <option>All Eras</option>
-              <option>2020s</option>
-              <option>2010s</option>
-              <option>2000s</option>
-              <option>90s &amp; Older</option>
+            <select id="era-select" name="era" aria-label="Era">
+              <option value="All" selected>All Eras</option>
+              <option value="2020s">2020s</option>
+              <option value="2010s">2010s</option>
+              <option value="2000s">2000s</option>
+              <option value="90s &amp; Older">90s &amp; Older</option>
             </select>
           </label>
           <label>
             Runtime
-            <select name="runtime" aria-label="Runtime cap">
-              <option>Any Length</option>
-              <option>Under 2 Hours</option>
+            <select id="runtime-select" name="runtime" aria-label="Runtime cap">
+              <option value="any" selected>Any Length</option>
+              <option value="under2h">Under 2 Hours</option>
             </select>
           </label>
         </fieldset>
@@ -74,24 +69,60 @@
           Banish genres, draw three mystery cards, flip one — and just watch.
         </p>
 
-        <!-- Placeholder mystery cards: real draw lands in Sprint 4. -->
-        <div class="mystery-row" aria-hidden="true">
-          <div class="mystery-card"><span>?</span></div>
-          <div class="mystery-card"><span>?</span></div>
-          <div class="mystery-card"><span>?</span></div>
-        </div>
+        <section
+          id="banish-step"
+          class="banish-step"
+          aria-labelledby="banish-title"
+        >
+          <h2 id="banish-title">Step 1 · Banish 2–3 genres</h2>
+          <p id="banish-status" class="banish-status" aria-live="polite">
+            Select 2–3 cards to banish, or skip.
+          </p>
+          <div
+            id="banish-hand"
+            class="banish-hand"
+            role="group"
+            aria-label="Genre cards"
+          ></div>
+          <div class="banish-actions">
+            <button type="button" id="banish-skip" class="ghost-button">
+              Skip (banish none)
+            </button>
+            <button
+              type="button"
+              id="banish-confirm"
+              class="primary-button"
+              disabled
+            >
+              Draw from remaining pool
+            </button>
+          </div>
+        </section>
+
+        <section
+          id="pool-check"
+          class="pool-check"
+          hidden
+          aria-labelledby="pool-title"
+        >
+          <h2 id="pool-title">Pool check</h2>
+          <p class="pool-hint">
+            These titles passed your filters (mystery cards arrive in Sprint 4).
+          </p>
+          <p id="pool-expanded" class="expanded-badge" hidden>
+            Expanded pool slightly to find 3 matches
+          </p>
+          <ul id="pool-list" class="pool-list"></ul>
+          <p id="pool-error" class="pool-error" aria-live="polite"></p>
+          <button type="button" id="restart-button" class="ghost-button">
+            Start over
+          </button>
+        </section>
 
         <p class="sprint-note">
-          Sprint 2 data layer — the game loop arrives in Sprints 3–5.
+          Sprint 3 — controls + banish hand.
           <span data-app-version>v0.1.0</span>
         </p>
-
-        <!-- Temporary Sprint 2 verification affordance; replaced by the real
-             loop UI in Sprints 3–4. Requires a saved TMDB token (Settings). -->
-        <button type="button" id="debug-draw-button" class="debug-button">
-          Debug: draw 3 titles
-        </button>
-        <pre id="debug-output" class="debug-output" aria-live="polite"></pre>
       </main>
 
       <footer class="footer">

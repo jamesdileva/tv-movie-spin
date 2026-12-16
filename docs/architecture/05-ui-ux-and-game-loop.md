@@ -21,7 +21,7 @@ Plus one small logo/footer area: TMDB attribution text and a Settings gear (toke
 
 ## Genre-card pool & the Drama pitfall ⚠️
 
-Enabled banish pool (user-facing labels → TMDB genre IDs): Sci-Fi (878), Crime/Thriller (80/53), Comedy (35), Action/Adventure (28/12), Horror (27), Animated (16), Mystery (9648), Romance/Melodrama (10749 + drama pairing for movies).
+Enabled banish pool (user-facing labels → per-media TMDB genre IDs; TMDB movie/TV genre tables differ, e.g. Sci-Fi is 878 for movies but 10765 for TV): Sci-Fi (878 / 10765), Crime/Thriller (80+53 / 80), Comedy (35 / 35), Action/Adventure (28+12 / 10759), Horror (27 / — TV has no Horror genre ID, movies-only card), Animated (16 / 16), Mystery (9648 / 9648), Romance/Melodrama (10749 / — movies-only). Single source of truth: `src/state/genres.ts` (Sprint 3).
 
 **Never offer plain `Drama (18)` for TV.** ~80% of prestige US TV (Breaking Bad, Severance, The Last of Us) carries Drama alongside another genre; banishing Drama would wipe out most good TV. Drama appears only as "Romance/Melodrama" (movies-oriented), and the mapping above is the single source of truth — implement it in one place (`src/state/genres.ts` mirror of Rust constants) with a unit test (doc 08).
 

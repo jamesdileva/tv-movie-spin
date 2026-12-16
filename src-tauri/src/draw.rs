@@ -28,12 +28,44 @@ impl DrawFormat {
     }
 }
 
+/// Movie runtime cap from the top bar (doc 05). Enforced via the
+/// details endpoint because `discover` has no runtime parameter (doc 04).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RuntimeCap {
+    Any,
+    /// "Under 2 Hours": movie runtime strictly below 120 minutes.
+    Under2Hours,
+}
+
+pub const UNDER_2H_MAX_MINUTES: i32 = 120;
+
+impl RuntimeCap {
+    pub fn from_frontend(s: Option<&str>) -> Result<Self, String> {
+        match s {
+            None | Some("any") | Some("Any Length") => Ok(RuntimeCap::Any),
+            Some("under2h") | Some("Under 2 Hours") => Ok(RuntimeCap::Under2Hours),
+            Some(other) => Err(format!("Unknown runtime cap: {other}")),
+        }
+    }
+
+    fn allows(self, media_type: MediaType, details: &TmdbDetails) -> bool {
+        match (self, media_type) {
+            (RuntimeCap::Under2Hours, MediaType::Movie) => {
+                matches!(details.runtime, Some(r) if r < UNDER_2H_MAX_MINUTES)
+            }
+            _ => true,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DrawRequest {
     pub format: String,
     pub era: String,
     #[serde(default)]
     pub without_genres: Vec<i32>,
+    #[serde(default)]
+    pub runtime_cap: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -48,23 +80,123 @@ fn shuffled_pages(cap: u32) -> Vec<u32> {
     pages
 }
 
-fn add_candidates(
-    resp_results: &[TmdbTitle],
-    excluded: &HashSet<i64>,
-    seen: &mut HashSet<i64>,
-    out: &mut Vec<TmdbTitle>,
-) {
-    for t in resp_results {
-        if excluded.contains(&t.id) || !seen.insert(t.id) {
-            continue;
-        }
-        out.push(t.clone());
+/// A discover candidate plus its (best-effort) details enrichment.
+#[derive(Debug, Clone)]
+struct AcceptedTitle {
+    title: TmdbTitle,
+    details: TmdbDetails,
+}
+
+/// Fetch details and apply the runtime cap. Details failure yields
+/// default (empty) details: accepted unless the cap needs a known
+/// movie runtime, in which case an unknown runtime is rejected.
+async fn evaluate_candidate(
+    client: &dyn TmdbClient,
+    token: &str,
+    media_type: MediaType,
+    raw: TmdbTitle,
+    cap: RuntimeCap,
+) -> Option<AcceptedTitle> {
+    let details = client
+        .details(token, media_type, raw.id)
+        .await
+        .unwrap_or_default();
+    if cap.allows(media_type, &details) {
+        Some(AcceptedTitle {
+            title: raw,
+            details,
+        })
+    } else {
+        None
     }
 }
 
+#[allow(clippy::too_many_arguments)]
+async fn process_results(
+    client: &dyn TmdbClient,
+    token: &str,
+    media_type: MediaType,
+    runtime_cap: RuntimeCap,
+    excluded: &HashSet<i64>,
+    seen: &mut HashSet<i64>,
+    accepted: &mut Vec<AcceptedTitle>,
+    target: usize,
+    results: Vec<TmdbTitle>,
+) {
+    for raw in results {
+        if accepted.len() >= target {
+            break;
+        }
+        if excluded.contains(&raw.id) || !seen.insert(raw.id) {
+            continue;
+        }
+        if let Some(acc) = evaluate_candidate(client, token, media_type, raw, runtime_cap).await {
+            accepted.push(acc);
+        }
+    }
+}
+
+/// One collection pass at a given set of discover params: page 1, then
+/// shuffled remaining pages (cap `MAX_PAGES`), evaluating candidates
+/// in arrival order until `target` are accepted.
+#[allow(clippy::too_many_arguments)]
+async fn run_pass(
+    client: &dyn TmdbClient,
+    token: &str,
+    media_type: MediaType,
+    base: &DiscoverParams,
+    runtime_cap: RuntimeCap,
+    excluded: &HashSet<i64>,
+    seen: &mut HashSet<i64>,
+    accepted: &mut Vec<AcceptedTitle>,
+    target: usize,
+) -> Result<(), String> {
+    let first = client
+        .discover(token, &base.clone().with_page(1))
+        .await
+        .map_err(|e| e.user_message())?;
+    let cap = first.total_pages.min(MAX_PAGES);
+    process_results(
+        client,
+        token,
+        media_type,
+        runtime_cap,
+        excluded,
+        seen,
+        accepted,
+        target,
+        first.results,
+    )
+    .await;
+
+    for page in shuffled_pages(cap) {
+        if accepted.len() >= target {
+            break;
+        }
+        let resp = client
+            .discover(token, &base.clone().with_page(page))
+            .await
+            .map_err(|e| e.user_message())?;
+        process_results(
+            client,
+            token,
+            media_type,
+            runtime_cap,
+            excluded,
+            seen,
+            accepted,
+            target,
+            resp.results,
+        )
+        .await;
+    }
+    Ok(())
+}
+
 /// Collect up to `target` distinct eligible titles for one media type.
-/// Returns `(candidates, expanded_pool)` — `expanded_pool` is true when
+/// Returns `(accepted, expanded_pool)` — `expanded_pool` is true when
 /// the single relaxed fallback pass was needed to reach the target.
+#[allow(clippy::too_many_arguments)]
 async fn collect_pool(
     client: &dyn TmdbClient,
     token: &str,
@@ -72,54 +204,46 @@ async fn collect_pool(
     era: Era,
     without_genres: &[i32],
     excluded: &HashSet<i64>,
+    runtime_cap: RuntimeCap,
     target: usize,
-) -> Result<(Vec<TmdbTitle>, bool), String> {
+) -> Result<(Vec<AcceptedTitle>, bool), String> {
     let base = DiscoverParams::new(media_type, era, without_genres.to_vec());
     let mut seen: HashSet<i64> = HashSet::new();
-    let mut candidates: Vec<TmdbTitle> = Vec::new();
+    let mut accepted: Vec<AcceptedTitle> = Vec::new();
 
-    let first = client
-        .discover(token, &base.clone().with_page(1))
-        .await
-        .map_err(|e| e.user_message())?;
-    let cap = first.total_pages.min(MAX_PAGES);
-    add_candidates(&first.results, excluded, &mut seen, &mut candidates);
+    run_pass(
+        client,
+        token,
+        media_type,
+        &base,
+        runtime_cap,
+        excluded,
+        &mut seen,
+        &mut accepted,
+        target,
+    )
+    .await?;
 
-    for page in shuffled_pages(cap) {
-        if candidates.len() >= target {
-            break;
-        }
-        let resp = client
-            .discover(token, &base.clone().with_page(page))
-            .await
-            .map_err(|e| e.user_message())?;
-        add_candidates(&resp.results, excluded, &mut seen, &mut candidates);
-    }
-
-    if candidates.len() >= target {
-        return Ok((candidates, false));
+    if accepted.len() >= target {
+        return Ok((accepted, false));
     }
 
     // Single silent fallback pass: halve the vote-count floor (doc 04).
-    let relaxed_base = base.relaxed();
-    let first = client
-        .discover(token, &relaxed_base.clone().with_page(1))
-        .await
-        .map_err(|e| e.user_message())?;
-    let cap = first.total_pages.min(MAX_PAGES);
-    add_candidates(&first.results, excluded, &mut seen, &mut candidates);
-    for page in shuffled_pages(cap) {
-        if candidates.len() >= target {
-            break;
-        }
-        let resp = client
-            .discover(token, &relaxed_base.clone().with_page(page))
-            .await
-            .map_err(|e| e.user_message())?;
-        add_candidates(&resp.results, excluded, &mut seen, &mut candidates);
-    }
+    // Runtime-rejected titles stay in `seen` (their runtime won't change).
+    run_pass(
+        client,
+        token,
+        media_type,
+        &base.relaxed(),
+        runtime_cap,
+        excluded,
+        &mut seen,
+        &mut accepted,
+        target,
+    )
+    .await?;
 
-    Ok((candidates, true))
+    Ok((accepted, true))
 }
 
 fn to_cached(media_type: MediaType, t: &TmdbTitle, details: &TmdbDetails) -> CachedTitle {
@@ -167,10 +291,11 @@ pub async fn draw_titles(
 ) -> Result<DrawOutcome, String> {
     let format = DrawFormat::from_frontend(&request.format)?;
     let era = Era::from_frontend(&request.era)?;
+    let runtime_cap = RuntimeCap::from_frontend(request.runtime_cap.as_deref())?;
     const TARGET: usize = 3;
 
     let expanded_pool: bool;
-    let mut selected: Vec<(MediaType, TmdbTitle)> = Vec::new();
+    let mut selected: Vec<(MediaType, AcceptedTitle)> = Vec::new();
 
     let collect = |media_type: MediaType| {
         let client_ref = client;
@@ -178,7 +303,14 @@ pub async fn draw_titles(
         let excluded = db.excluded_ids(media_type).unwrap_or_default();
         async move {
             collect_pool(
-                client_ref, token, media_type, era, &without, &excluded, TARGET,
+                client_ref,
+                token,
+                media_type,
+                era,
+                &without,
+                &excluded,
+                runtime_cap,
+                TARGET,
             )
             .await
         }
@@ -206,7 +338,7 @@ pub async fn draw_titles(
                 // At least one of each, third picked from the remaining pool.
                 selected.push((MediaType::Movie, movies[0].clone()));
                 selected.push((MediaType::Tv, shows[0].clone()));
-                let mut rest: Vec<(MediaType, TmdbTitle)> = movies[1..]
+                let mut rest: Vec<(MediaType, AcceptedTitle)> = movies[1..]
                     .iter()
                     .map(|t| (MediaType::Movie, t.clone()))
                     .chain(shows[1..].iter().map(|t| (MediaType::Tv, t.clone())))
@@ -214,7 +346,7 @@ pub async fn draw_titles(
                 rest.shuffle(&mut rand::thread_rng());
                 selected.extend(rest.into_iter().take(TARGET - selected.len()));
             } else {
-                let mut rest: Vec<(MediaType, TmdbTitle)> = movies
+                let mut rest: Vec<(MediaType, AcceptedTitle)> = movies
                     .into_iter()
                     .map(|t| (MediaType::Movie, t))
                     .chain(shows.into_iter().map(|t| (MediaType::Tv, t)))
@@ -225,14 +357,10 @@ pub async fn draw_titles(
         }
     }
 
-    // Enrich with details (best effort) and cache before returning (doc 04).
+    // Details were fetched during collection; cache before returning (doc 04).
     let mut titles = Vec::new();
-    for (media_type, raw) in &selected {
-        let details = client
-            .details(token, *media_type, raw.id)
-            .await
-            .unwrap_or_default();
-        let cached = to_cached(*media_type, raw, &details);
+    for (media_type, accepted) in &selected {
+        let cached = to_cached(*media_type, &accepted.title, &accepted.details);
         db.upsert_title(&cached)?;
         titles.push(cached);
     }
@@ -318,6 +446,14 @@ mod tests {
             format: format.to_string(),
             era: "All".to_string(),
             without_genres: vec![],
+            runtime_cap: Some("any".to_string()),
+        }
+    }
+
+    fn request_with_runtime(format: &str, runtime_cap: &str) -> DrawRequest {
+        DrawRequest {
+            runtime_cap: Some(runtime_cap.to_string()),
+            ..request(format)
         }
     }
 
@@ -409,6 +545,62 @@ mod tests {
             assert_eq!(tv.runtime_or_seasons.as_deref(), Some("2 seasons"));
             assert_eq!(tv.number_of_seasons, Some(2));
         }
+    }
+
+    #[tokio::test]
+    async fn under_2h_cap_rejects_long_and_unknown_runtimes() {
+        let (_dir, db) = open_temp();
+        let mut fake = FakeClient::default();
+        fake.pages.insert(
+            (MediaType::Movie, 1, 1500),
+            response(&[51, 52, 53, 54, 55, 56], 1),
+        );
+        let mut runtime = |id: i64, mins: Option<i32>| {
+            fake.details.insert(
+                (MediaType::Movie, id),
+                TmdbDetails {
+                    runtime: mins,
+                    number_of_seasons: None,
+                },
+            );
+        };
+        runtime(51, Some(150)); // too long
+        runtime(52, None); // unknown under cap -> rejected
+        runtime(53, Some(90));
+        runtime(54, Some(119));
+        runtime(55, Some(120)); // not < 120
+        runtime(56, Some(100));
+
+        let out = draw_titles(&fake, "tok", &db, &request_with_runtime("movie", "under2h"))
+            .await
+            .expect("draw");
+        let ids: HashSet<i64> = out.titles.iter().map(|t| t.tmdb_id).collect();
+        assert_eq!(ids, HashSet::from([53, 54, 56]));
+        assert!(!out.expanded_pool);
+        assert_eq!(db.count_titles().unwrap(), 3, "only accepted titles cached");
+    }
+
+    #[tokio::test]
+    async fn runtime_cap_does_not_filter_tv() {
+        let (_dir, db) = open_temp();
+        let mut fake = FakeClient::default();
+        fake.pages
+            .insert((MediaType::Tv, 1, 500), response(&[61, 62, 63], 1));
+        // No details at all: TV accepted regardless of the (inapplicable) cap.
+        let out = draw_titles(&fake, "tok", &db, &request_with_runtime("tv", "under2h"))
+            .await
+            .expect("draw");
+        assert_eq!(out.titles.len(), 3);
+    }
+
+    #[tokio::test]
+    async fn unknown_runtime_cap_is_rejected() {
+        let (_dir, db) = open_temp();
+        let fake = FakeClient::default();
+        let err = draw_titles(&fake, "tok", &db, &request_with_runtime("movie", "bogus"))
+            .await
+            .unwrap_err();
+        assert!(err.contains("Unknown runtime cap"), "got: {err}");
     }
 
     #[test]

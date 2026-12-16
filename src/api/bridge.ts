@@ -46,6 +46,7 @@ export interface DrawRequest {
   format: "movie" | "tv" | "both";
   era: string;
   without_genres: number[];
+  runtime_cap: "any" | "under2h";
 }
 
 export interface DrawnTitle {
@@ -70,7 +71,7 @@ export interface DrawOutcome {
   expanded_pool: boolean;
 }
 
-/** Draw up to 3 gated titles (Sprint 2 debug path; real loop UI in Sprint 3–4). */
+/** Draw up to 3 gated titles for the current filter/banish selection. */
 export async function drawTitles(request: DrawRequest): Promise<DrawOutcome> {
   return invoke<DrawOutcome>("draw_titles", { request });
 }

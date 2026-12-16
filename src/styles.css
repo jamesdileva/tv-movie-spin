@@ -68,8 +68,8 @@ body {
   padding: 0.3rem 0.5rem;
 }
 
-.controls[disabled] {
-  opacity: 0.55;
+.controls select:disabled {
+  opacity: 0.5;
 }
 
 .settings-button {
@@ -118,28 +118,139 @@ input:focus-visible {
   max-width: 34rem;
 }
 
-.mystery-row {
-  display: flex;
-  gap: 1.25rem;
-  margin-top: 0.5rem;
+.banish-step h2,
+.pool-check h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.5rem;
 }
 
-.mystery-card {
-  width: 130px;
-  height: 190px;
-  border-radius: 12px;
-  border: 1px solid var(--accent);
-  background: repeating-linear-gradient(
-    45deg,
-    #23242a 0 10px,
-    #1d1f24 10px 20px
-  );
+.banish-status {
+  margin: 0 0 1rem;
+  color: var(--muted);
+}
+
+.banish-hand {
   display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: center;
+}
+
+.genre-card {
+  width: 150px;
+  min-height: 170px;
+  border-radius: 12px;
+  border: 1px solid var(--panel-border);
+  background: linear-gradient(160deg, #262a33 0%, #1a1c21 70%);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 0.5rem;
+  padding: 1rem 0.75rem;
+  cursor: pointer;
+  font-size: 1.05rem;
+  font-weight: 700;
+  transition:
+    transform 180ms ease,
+    opacity 180ms ease,
+    border-color 180ms ease;
+}
+
+.genre-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-4px);
+}
+
+.genre-card .genre-sub {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* Banished: quick burn/dissolve — opacity + tilt only (60fps-safe). */
+.genre-card.banished {
+  opacity: 0.35;
+  transform: rotate(-2deg) scale(0.96);
+  border-color: #b4443c;
+  text-decoration: line-through;
+}
+
+.banish-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: center;
+  margin-top: 1.25rem;
+}
+
+.primary-button {
+  background: var(--accent);
+  color: var(--accent-text);
+  border: 0;
+  border-radius: 6px;
+  padding: 0.5rem 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ghost-button {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 0.5rem 1.1rem;
+  cursor: pointer;
+}
+
+.ghost-button:hover {
+  border-color: var(--accent);
+}
+
+.pool-check {
+  max-width: 36rem;
+}
+
+.pool-hint {
+  color: var(--muted);
+  margin: 0 0 0.75rem;
+}
+
+.expanded-badge {
+  display: inline-block;
+  margin: 0 0 0.75rem;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
   color: var(--accent);
-  font-size: 2.5rem;
-  font-weight: 800;
+  font-size: 0.75rem;
+}
+
+.pool-list {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.pool-list li {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  padding: 0.6rem 0.9rem;
+}
+
+.pool-error {
+  color: #e08a84;
+  min-height: 1.2em;
 }
 
 .sprint-note {
@@ -211,29 +322,6 @@ input:focus-visible {
   font-size: 0.85rem;
   min-height: 1.2em;
   margin: 0.5rem 0 0;
-}
-
-.debug-button {
-  background: var(--panel);
-  color: var(--text);
-  border: 1px solid var(--panel-border);
-  border-radius: 6px;
-  padding: 0.45rem 1rem;
-  cursor: pointer;
-}
-
-.debug-button:hover {
-  border-color: var(--accent);
-}
-
-.debug-output {
-  margin: 0;
-  max-width: 36rem;
-  text-align: left;
-  font-size: 0.8rem;
-  color: var(--muted);
-  white-space: pre-wrap;
-  word-break: break-word;
 }
 
 #settings-close {

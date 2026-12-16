@@ -43,9 +43,16 @@ Full rationale: [`docs/architecture/decisions/0001-tauri-vanilla-ts.md`](docs/ar
 
 ## TMDB token (required, never committed)
 
-This app never ships with a developer's personal API key. On first run, a Settings modal asks for **your own** free TMDB Read Access Token (TMDB → Settings → API → Read Access Token). It is stored only on your machine, never in this repo, never logged, and never sent anywhere except TMDB.
+This app never ships with a developer's personal API key. A Settings modal asks for **your own** free TMDB Read Access Token. It is stored only on your machine, never in this repo, never logged, and never sent anywhere except TMDB.
 
-> ⚠️ Never commit a real token. `.env` and local config are gitignored; see [`.env.example`](.env.example) and [`docs/architecture/06-security-and-config.md`](docs/architecture/06-security-and-config.md).
+**How to get a free token (~2 minutes):**
+
+1. Create a free account at [themoviedb.org](https://www.themoviedb.org/signup) (verify your email).
+2. Open your profile menu → **Settings** → **API** section.
+3. Copy the **Read Access Token** (the long token on that page — not the short API Key).
+4. In TV Movie Spin, open **Settings** (gear button) → paste the token → **Save token**. The app validates it against TMDB.
+
+> ⚠️ Never paste your token into chat, GitHub issues, or screenshots — only into the app's Settings field on your own computer. Never commit a real token: `.env` and local config are gitignored; see [`.env.example`](.env.example) and [`docs/architecture/06-security-and-config.md`](docs/architecture/06-security-and-config.md).
 
 ## Development
 

@@ -78,6 +78,7 @@ describe("drawTitles", () => {
       format: "both" as const,
       era: "2010s",
       without_genres: [27],
+      runtime_cap: "any" as const,
     };
     await expect(drawTitles(request)).resolves.toEqual(outcome);
     expect(mockInvoke).toHaveBeenCalledWith("draw_titles", { request });
