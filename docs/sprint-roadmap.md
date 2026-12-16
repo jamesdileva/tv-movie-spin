@@ -9,7 +9,7 @@ Blueprint phase mapping: **V1 (MVP)** = Sprints 1–5 + 8 release · **V2** = Sp
 |---|---|---|
 | 0 | Docs, architecture suite & repo setup | ✅ Done (2026-12-15) |
 | 1 | Tauri + Vite scaffold → one-click `.exe` | ✅ Done (2026-12-16) |
-| 2 | TMDB client, curation gates, SQLite, Settings/token | ⬜ Not started |
+| 2 | TMDB client, curation gates, SQLite, Settings/token | ✅ Done (2026-12-16) |
 | 3 | Core loop UI: controls + Banish hand | ⬜ Not started |
 | 4 | Mystery draw (3 clue cards) + fallback relaxation | ⬜ Not started |
 | 5 | Reveal: poster/hook/trailer/providers, mulligan, history | ⬜ Not started |
@@ -31,10 +31,10 @@ Blueprint phase mapping: **V1 (MVP)** = Sprints 1–5 + 8 release · **V2** = Sp
 - **Out of scope:** TMDB calls, SQLite schema, game logic.
 - **Exit criteria:** `npm run tauri build` succeeds; portable `.exe` launches, shows shell, closes cleanly; tests/lint commands run green; worklog records exe size + WebView2 finding. **Met 2026-12-16:** portable exe 4.06 MiB + NSIS setup 1.30 MiB; launched from a foreign folder, window titled "TV Movie Spin", graceful close; WebView2 `158.0.4370.61` present on dev machine (clean-profile check deferred to Sprint 8 smoke test); ESLint/typecheck/Vitest (2 tests), `cargo fmt --check`/`clippy -D warnings`/`cargo test` (1 test), `npm audit` clean.
 
-## Sprint 2 — TMDB client, curation gates, SQLite, Settings/token
+## Sprint 2 — TMDB client, curation gates, SQLite, Settings/token ✅
 - **Goal:** Data layer end-to-end (headless-verifiable), token UX shell.
 - **Scope:** Rust `TmdbClient` trait + `reqwest` impl; discover query builder with hard gates (US+`en`, vote floors, quality floor, era, `without_genres`); smart page randomization; SQLite schema/migrations/cache/history (docs 03–04); Settings modal: paste token → Rust validates + persists (doc 06); `fixtures/tmdb/` sanitized responses + unit/integration tests (no live key in CI).
-- **Exit criteria:** `cargo test` green incl. query-builder, migration, history-exclusion tests; manual: paste token, run a debug draw command, see 3 gated titles cached locally; no token anywhere in git/logs.
+- **Exit criteria:** `cargo test` green incl. query-builder, migration, history-exclusion tests; manual: paste token, run a debug draw command, see 3 gated titles cached locally; no token anywhere in git/logs. **Met 2026-12-16 (headless):** 24 Rust tests green (query gates, wiremock HTTP incl. Bearer/401-no-leak, migrations, history exclusion, fallback relaxation, both-format draw); 7 frontend tests green; `.exe` (8.46 MiB portable / 3.16 MiB NSIS) launches and creates `%LocalAppData%\tv-movie-spin\roulette.db` (`user_version=1`, schema verified externally). Real-token manual run via Settings → "Debug: draw 3 titles" is the maintainer's 1-minute check (agent never receives a token).
 
 ## Sprint 3 — Core loop UI: controls + Banish hand
 - **Goal:** Playable first half of the loop against the real (cached) data layer.

@@ -82,9 +82,16 @@
         </div>
 
         <p class="sprint-note">
-          Sprint 1 scaffold — the game loop arrives in Sprints 3–5.
+          Sprint 2 data layer — the game loop arrives in Sprints 3–5.
           <span data-app-version>v0.1.0</span>
         </p>
+
+        <!-- Temporary Sprint 2 verification affordance; replaced by the real
+             loop UI in Sprints 3–4. Requires a saved TMDB token (Settings). -->
+        <button type="button" id="debug-draw-button" class="debug-button">
+          Debug: draw 3 titles
+        </button>
+        <pre id="debug-output" class="debug-output" aria-live="polite"></pre>
       </main>
 
       <footer class="footer">
@@ -102,19 +109,23 @@
         <h2 id="settings-title">Settings</h2>
         <p>
           Paste your free TMDB Read Access Token (TMDB &rarr; Settings &rarr;
-          API). Token storage is wired up in Sprint 2.
+          API). It is validated with TMDB and stored only on this computer.
         </p>
+        <p id="token-status" class="token-status">Checking saved token…</p>
         <label>
           TMDB Read Access Token
           <input
             type="password"
             id="tmdb-token-input"
-            placeholder="Coming in Sprint 2"
+            placeholder="Paste your Read Access Token"
             autocomplete="off"
-            disabled
           />
         </label>
+        <p id="token-feedback" class="token-feedback" aria-live="polite"></p>
         <div class="modal-actions">
+          <button type="button" id="token-save" class="save-button">
+            Save token
+          </button>
           <button type="button" id="settings-close">Close</button>
         </div>
       </dialog>

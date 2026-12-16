@@ -1,0 +1,39 @@
+{
+  "page": 1,
+  "results": [
+    {
+      "adult": false,
+      "backdrop_path": "/mn7KBOc8eMuYliUGhA26h3s.png",
+      "first_air_date": "2022-02-18",
+      "genre_ids": [18, 9648],
+      "id": 95396,
+      "name": "Severance",
+      "origin_country": ["US"],
+      "original_language": "en",
+      "original_name": "Severance",
+      "overview": "Mark leads a team of office workers whose memories have been surgically divided between their work and personal lives.",
+      "popularity": 62.1,
+      "poster_path": "/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg",
+      "vote_average": 8.4,
+      "vote_count": 2500
+    },
+    {
+      "adult": false,
+      "backdrop_path": "/wr7oTCcjc5P2WQoy603Edk6n7sM.jpg",
+      "first_air_date": "2008-01-20",
+      "genre_ids": [18, 80],
+      "id": 1396,
+      "name": "Breaking Bad",
+      "origin_country": ["US"],
+      "original_language": "en",
+      "original_name": "Breaking Bad",
+      "overview": "A chemistry teacher diagnosed with inoperable lung cancer turns to manufacturing and selling methamphetamine to secure his family's future.",
+      "popularity": 95.4,
+      "poster_path": "/ggFHVNu6YYI5L9pCfOacjizRGt.jpg",
+      "vote_average": 8.9,
+      "vote_count": 15000
+    }
+  ],
+  "total_pages": 120,
+  "total_results": 2400
+}

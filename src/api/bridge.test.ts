@@ -8,7 +8,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   invoke: mockInvoke,
 }));
 
-import { getAppInfo } from "./bridge";
+import { drawTitles, getAppInfo, getTokenStatus, setTmdbToken } from "./bridge";
 
 describe("getAppInfo", () => {
   beforeEach(() => {
@@ -35,5 +35,51 @@ describe("getAppInfo", () => {
       name: "TV Movie Spin",
       version: "0.1.0",
     });
+  });
+});
+
+describe("token bridge", () => {
+  beforeEach(() => {
+    mockInvoke.mockReset();
+  });
+
+  it("reports saved-token status from Rust", async () => {
+    mockInvoke.mockResolvedValueOnce({ has_token: true });
+    await expect(getTokenStatus()).resolves.toEqual({ has_token: true });
+    expect(mockInvoke).toHaveBeenCalledWith("get_token_status");
+  });
+
+  it("falls back to no-token when the bridge is unavailable", async () => {
+    mockInvoke.mockRejectedValueOnce(new Error("no bridge"));
+    await expect(getTokenStatus()).resolves.toEqual({ has_token: false });
+  });
+
+  it("sends the pasted token to Rust for validation + storage", async () => {
+    mockInvoke.mockResolvedValueOnce({ has_token: true });
+    await expect(setTmdbToken("abc")).resolves.toEqual({ has_token: true });
+    expect(mockInvoke).toHaveBeenCalledWith("set_tmdb_token", { token: "abc" });
+  });
+
+  it("propagates Rust validation errors to the caller", async () => {
+    mockInvoke.mockRejectedValueOnce("TMDB rejected this token.");
+    await expect(setTmdbToken("bad")).rejects.toBe("TMDB rejected this token.");
+  });
+});
+
+describe("drawTitles", () => {
+  beforeEach(() => {
+    mockInvoke.mockReset();
+  });
+
+  it("passes the draw request through to Rust", async () => {
+    const outcome = { titles: [], expanded_pool: false };
+    mockInvoke.mockResolvedValueOnce(outcome);
+    const request = {
+      format: "both" as const,
+      era: "2010s",
+      without_genres: [27],
+    };
+    await expect(drawTitles(request)).resolves.toEqual(outcome);
+    expect(mockInvoke).toHaveBeenCalledWith("draw_titles", { request });
   });
 });

@@ -201,6 +201,47 @@ input:focus-visible {
   cursor: pointer;
 }
 
+.token-status {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 0 0 0.75rem;
+}
+
+.token-feedback {
+  font-size: 0.85rem;
+  min-height: 1.2em;
+  margin: 0.5rem 0 0;
+}
+
+.debug-button {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 0.45rem 1rem;
+  cursor: pointer;
+}
+
+.debug-button:hover {
+  border-color: var(--accent);
+}
+
+.debug-output {
+  margin: 0;
+  max-width: 36rem;
+  text-align: left;
+  font-size: 0.8rem;
+  color: var(--muted);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+#settings-close {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--panel-border);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
